@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, CanvaButton, useMedia } from "./shared";
 
-type Tab = "carousel" | "image" | "pamphlet" | "video";
+type Tab = "repurpose" | "carousel" | "image" | "pamphlet" | "video";
 interface Slide { title: string; body: string }
 interface Pamphlet { title: string; tagline: string; panels: { heading: string; body: string; bullets?: string[] }[]; cta: string; imagePrompt: string }
 
@@ -16,15 +16,17 @@ type Theme = keyof typeof THEMES;
 
 export default function Studio({ say, onCompose }: { say: (m: string) => void; onCompose: (t: string) => void }) {
   const [tab, setTab] = useState<Tab>("carousel");
+  const [seed, setSeed] = useState<{ slides: Slide[]; caption: string; n: number } | null>(null);
   return (<>
     <h1>Studio</h1>
     <p className="lede">Carousels, images, pamphlets and video. Generate here, or open in Canva to finish by hand.</p>
     <div className="chips" role="tablist">
-      {(["carousel", "image", "pamphlet", "video"] as Tab[]).map((t) => (
+      {(["carousel", "repurpose", "image", "pamphlet", "video"] as Tab[]).map((t) => (
         <button key={t} role="tab" className="chip" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
       ))}
     </div>
-    {tab === "carousel" && <Carousel say={say} onCompose={onCompose} />}
+    {tab === "repurpose" && <Repurpose say={say} onCompose={onCompose} toCarousel={(slides, caption) => { setSeed({ slides, caption, n: (seed?.n ?? 0) + 1 }); setTab("carousel"); }} />}
+    {tab === "carousel" && <Carousel key={seed?.n ?? 0} seed={seed} say={say} onCompose={onCompose} />}
     {tab === "image" && <ImageGen say={say} />}
     {tab === "pamphlet" && <PamphletGen say={say} />}
     {tab === "video" && <VideoGen say={say} />}
@@ -62,10 +64,10 @@ function SlideView({ s, i, n, theme, handle }: { s: Slide; i: number; n: number;
   );
 }
 
-function Carousel({ say, onCompose }: { say: (m: string) => void; onCompose: (t: string) => void }) {
+function Carousel({ seed, say, onCompose }: { seed: { slides: Slide[]; caption: string } | null; say: (m: string) => void; onCompose: (t: string) => void }) {
   const [brief, setBrief] = useState(""); const [count, setCount] = useState(8);
   const [theme, setTheme] = useState<Theme>("ink"); const [handle, setHandle] = useState("");
-  const [slides, setSlides] = useState<Slide[]>([]); const [caption, setCaption] = useState("");
+  const [slides, setSlides] = useState<Slide[]>(seed?.slides ?? []); const [caption, setCaption] = useState(seed?.caption ?? "");
   const [busy, setBusy] = useState(false);
   const { printing, print } = usePrint("size: 1080px 1350px;");
 
@@ -220,5 +222,27 @@ function VideoGen({ say }: { say: (m: string) => void }) {
     </div>
     <p className="lede" style={{ marginTop: 10 }}>Clips are a few seconds long. Use Canva to add captions, music and your logo, and to stitch clips together.</p>
     <MediaResult kind="video" m={m} />
+  </>);
+}
+
+function Repurpose({ say, onCompose, toCarousel }: { say: (m: string) => void; onCompose: (t: string) => void; toCarousel: (s: Slide[], c: string) => void }) {
+  const [url, setUrl] = useState(""); const [text, setText] = useState("");
+  const [out, setOut] = useState<{ post: string; slides: Slide[]; caption: string } | null>(null); const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    try { setOut(await api("/api/ai/repurpose", { method: "POST", body: JSON.stringify({ url: text.trim() ? "" : url, text }) })); }
+    catch (e) { say((e as Error).message); }
+    setBusy(false);
+  }
+  return (<>
+    <div className="field"><label htmlFor="ru">Link to an article or page</label><input id="ru" className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></div>
+    <div className="field"><label htmlFor="rt">…or paste text (a transcript, a PDF&apos;s text, your own notes)</label><textarea id="rt" style={{ minHeight: 140 }} value={text} onChange={(e) => setText(e.target.value)} /></div>
+    <button className="btn primary" disabled={busy || (!url.trim() && !text.trim())} onClick={go}>{busy ? "Repurposing…" : "Turn it into a post + carousel"}</button>
+    <p className="lede" style={{ marginTop: 10 }}>Links must be public https pages. YouTube and PDFs: paste the transcript or text. Only repurpose content you have the right to use, and say where an idea came from when it isn&apos;t yours.</p>
+    {out && (<div className="studio-grid" style={{ marginTop: 16 }}>
+      <div className="field"><label htmlFor="ro">Post</label><textarea id="ro" value={out.post} onChange={(e) => setOut({ ...out, post: e.target.value })} />
+        <div className="row"><button className="btn primary" onClick={() => onCompose(out.post)}>Use as a post</button>
+          <button className="btn" onClick={() => toCarousel(out.slides, out.caption)}>Open as carousel ({out.slides.length} slides)</button></div></div>
+    </div>)}
   </>);
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, mutate } from "@/lib/store";
 import { fail } from "@/lib/http";
-import { MAX_CHARS, len, type Post } from "@/lib/types";
+import { MAX_CHARS, len, hasPlaceholder, type Post } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
     const text = (b.text ?? "").trim();
     if (!text) return fail("Post text is required.", 400);
     if (len(text) > MAX_CHARS) return fail(`Max ${MAX_CHARS} characters.`, 400);
+    if (b.approve && hasPlaceholder(text)) return fail("Fill in the {{placeholders}} / [add: …] markers before approving.", 400);
     const when = b.scheduledAt ? new Date(b.scheduledAt) : null;
     if (when && isNaN(+when)) return fail("Invalid schedule time.", 400);
     if (b.approve && !when) return fail("Pick a time before approving.", 400);

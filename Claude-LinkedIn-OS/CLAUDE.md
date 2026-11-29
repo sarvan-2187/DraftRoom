@@ -21,3 +21,8 @@ Home for every LinkedIn post: drafts, the schedule, and what was published.
 - If the Canva connector is available, use it for prompt-driven designs (carousels, posts, pamphlets, video) and give the user the edit link. Do not publish or share a design without being asked.
 - Carousels ship as PDF document posts. The app's cron only publishes text posts.
 - Styled Unicode (bold/italic letters) goes in at most a few words per post.
+
+## Ideas, Library, Insights
+- `data/ideas.json`, `data/swipe.json` and `data/metrics.json` are `{ "items": [...] }` lists edited by the UI. Read them before planning or auditing; edit them only when the user asks.
+- Never approve or publish text containing `{{...}}` or `[add: ...]`.
+- Engagement drafts (comments, replies, DMs) are for the user to post. Do not post them.

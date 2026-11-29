@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mutate } from "@/lib/store";
 import { fail } from "@/lib/http";
-import { MAX_CHARS, len } from "@/lib/types";
+import { MAX_CHARS, len, hasPlaceholder } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: { id: string } };
@@ -25,6 +25,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       }
       if (b.status) {
         if (b.status === "approved" && !p.scheduledAt) throw Object.assign(new Error("Pick a time before approving."), { code: 400 });
+        if (b.status === "approved" && hasPlaceholder(p.text)) throw Object.assign(new Error("Fill in the {{placeholders}} / [add: …] markers before approving."), { code: 400 });
         p.status = b.status;
         p.error = undefined;
       } else if (p.status === "failed") { p.status = "draft"; p.error = undefined; }

@@ -43,3 +43,28 @@ export function useMedia(kind: "image" | "video") {
   }, [kind]);
   return { ...s, run, busy: s.status === "starting" || s.status === "processing" };
 }
+
+export const uid = () => crypto.randomUUID();
+
+/** A small JSON list persisted via /api/data/[name] (whole-list replace; single-user tool). */
+export function useCollection<T>(name: string) {
+  const [items, setItems] = useState<T[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    api<{ items: T[] }>(`/api/data/${name}`).then((r) => setItems(r.items)).catch(() => {}).finally(() => setLoading(false));
+  }, [name]);
+  const save = useCallback(async (next: T[]) => {
+    const prev = items; setItems(next);
+    try { await api(`/api/data/${name}`, { method: "PUT", body: JSON.stringify({ items: next }) }); }
+    catch (e) { setItems(prev); throw e; }
+  }, [name, items]);
+  return { items, loading, save };
+}
+
+export async function addToCollection<T>(name: string, item: T) {
+  const r = await api<{ items: T[] }>(`/api/data/${name}`);
+  await api(`/api/data/${name}`, { method: "PUT", body: JSON.stringify({ items: [item, ...r.items] }) });
+}
+
+export const copy = (t: string, say: (m: string) => void, msg = "Copied") =>
+  navigator.clipboard?.writeText(t).then(() => say(msg), () => say("Copy failed"));

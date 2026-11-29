@@ -42,6 +42,20 @@ Some `linkedin-skills` features call Publora or Apify and need their own keys (s
 
 **Open in Canva** opens Canva's template search for the format and copies your prompt to the clipboard for Magic Design. Canva offers no public prompt-to-design API for personal accounts, so true prompt-driven Canva generation happens through Claude Code with the Canva connector (see `CLAUDE.md`).
 
+## Planning, learning and engagement
+
+| Tab | What it does | Notes |
+|---|---|---|
+| **Ideas** | "Interview me": 5 rotating questions about your week, Claude turns your answers into 10 post ideas; manual add; "Write this" opens the composer | Stored in `data/ideas.json` |
+| **Calendar** | Month grid, drag a post to reschedule (time of day kept), click a day to start a post, "Plan my week" from your pillars and idea bank | Keyboard: focus a post and press Enter to edit its time |
+| **Studio > Repurpose** | Public https link or pasted text becomes a post plus a 7-slide carousel | Server-side fetch blocks private/local addresses. YouTube and PDFs: paste the text |
+| **Composer** | 3 alternative hooks (different formulas), "sounds human?" score, one-click typography cleanup, save to Library | Score is a local heuristic ported from `li-human`, not a real AI detector |
+| **Engage** | Paste someone's post, get 3 comment drafts to copy | Draft-only. It never comments for you |
+| **Library** | Your best posts and fill-in templates (`{{like this}}`) | Posts with `{{…}}` or `[add: …]` can't be approved or published |
+| **Insights** | Import LinkedIn's analytics export as CSV (or type numbers in), see impressions, engagement rate and best weekday, ask Claude for a post-mortem | LinkedIn gives apps no way to read stats, so this is import-based |
+
+CSV import matches columns by keyword (impressions, reactions/likes, comments, shares/reposts, date, URL), because I couldn't verify LinkedIn's exact export headers. If an import finds nothing, check that the header row contains "Impressions".
+
 ## Run locally
 ```bash
 npm install

@@ -1,18 +1,23 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./shared";
+import { addToCollection, api, uid } from "./shared";
+import { scoreText, cleanTypography } from "@/lib/humanize";
+import { hasPlaceholder, type Post, type Seed, type Status } from "@/lib/types";
 import Studio from "./Studio";
 import Voice from "./Voice";
+import Calendar from "./Calendar";
+import Ideas from "./Ideas";
+import Engage from "./Engage";
+import Library from "./Library";
+import Insights from "./Insights";
 import { STYLES, applyStyle } from "@/lib/unicode";
 
-type Status = "draft" | "approved" | "publishing" | "published" | "failed";
-interface Post { id: string; text: string; status: Status; scheduledAt: string | null; publishedAt?: string; url?: string; error?: string }
 interface Skill { name: string; description: string; source: string }
 interface Health {
   password: boolean; cron: boolean; storage: string; claude: boolean;
   linkedin: { ok: boolean; name?: string; error?: string }; media: boolean;
 }
-type View = "queue" | "compose" | "studio" | "voice" | "skills" | "setup";
+type View = "queue" | "calendar" | "compose" | "studio" | "ideas" | "engage" | "library" | "insights" | "voice" | "skills" | "setup";
 
 const MAX = 3000;
 const fmt = (iso: string | null) =>
@@ -28,7 +33,9 @@ export default function Dashboard({ skills }: { skills: Skill[] }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Post | null>(null);
-  const [seed, setSeed] = useState("");
+  const [seed, setSeed] = useState<Seed>({});
+  const [seedN, setSeedN] = useState(0);
+  const openComposer = useCallback((sd: Seed, post?: Post) => { setEditing(post ?? null); setSeed(sd); setSeedN((n) => n + 1); setView("compose"); }, []);
   const [toast, setToast] = useState("");
 
   const say = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), 4000); }, []);
@@ -49,20 +56,32 @@ export default function Dashboard({ skills }: { skills: Skill[] }) {
     <div className="shell">
       <aside className="side">
         <div className="brand"><i /> Claude LinkedIn OS</div>
+        <div className="nav-h">Plan</div>
         {nav("queue", "Queue", queued || undefined)}
+        {nav("calendar", "Calendar")}
+        {nav("ideas", "Ideas")}
+        <div className="nav-h">Create</div>
         {nav("compose", editing ? "Edit post" : "Compose")}
         {nav("studio", "Studio")}
+        {nav("library", "Library")}
+        {nav("engage", "Engage")}
+        <div className="nav-h">Learn</div>
+        {nav("insights", "Insights")}
         {nav("voice", "Voice")}
         {nav("skills", "Skills", skills.length)}
         {nav("setup", "Setup")}
       </aside>
       <main className="main">
-        {view === "queue" && <Queue posts={posts} loading={loading} reload={load} say={say}
-          edit={(p) => { setEditing(p); setView("compose"); }} />}
-        {view === "studio" && <Studio say={say} onCompose={(t) => { setSeed(t); setEditing(null); setView("compose"); }} />}
+        {view === "queue" && <Queue posts={posts} loading={loading} reload={load} say={say} edit={(p) => openComposer({}, p)} />}
+        {view === "calendar" && <Calendar posts={posts} reload={load} say={say} open={openComposer} />}
+        {view === "ideas" && <Ideas say={say} open={openComposer} />}
+        {view === "engage" && <Engage say={say} />}
+        {view === "library" && <Library say={say} open={openComposer} />}
+        {view === "insights" && <Insights posts={posts} say={say} />}
+        {view === "studio" && <Studio say={say} onCompose={(t) => openComposer({ text: t })} />}
         {view === "voice" && <Voice say={say} />}
-        {view === "compose" && <Composer key={(editing?.id ?? "new") + seed.length} post={editing} seed={seed} say={say}
-          done={() => { setEditing(null); setSeed(""); setView("queue"); load(); }} />}
+        {view === "compose" && <Composer key={`${editing?.id ?? "new"}-${seedN}`} post={editing} seed={seed} say={say}
+          done={() => { setEditing(null); setSeed({}); setView("queue"); load(); }} />}
         {view === "skills" && <Skills skills={skills} />}
         {view === "setup" && <Setup />}
       </main>
@@ -131,11 +150,13 @@ function Queue({ posts, loading, reload, say, edit }: { posts: Post[]; loading: 
   </>);
 }
 
-function Composer({ post, seed, say, done }: { post: Post | null; seed: string; say: (m: string) => void; done: () => void }) {
-  const [text, setText] = useState(post?.text ?? seed);
+function Composer({ post, seed, say, done }: { post: Post | null; seed: Seed; say: (m: string) => void; done: () => void }) {
+  const [text, setText] = useState(post?.text ?? seed.text ?? "");
   const ta = useRef<HTMLTextAreaElement>(null);
-  const [when, setWhen] = useState(toLocalInput(post?.scheduledAt ?? null));
-  const [idea, setIdea] = useState("");
+  const [when, setWhen] = useState(toLocalInput(post?.scheduledAt ?? seed.when ?? null));
+  const [idea, setIdea] = useState(seed.idea ?? "");
+  const [hooks, setHooks] = useState<{ formula: string; hook: string }[]>([]);
+  const [hookBusy, setHookBusy] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
   const chars = [...text].length;
@@ -147,6 +168,14 @@ function Composer({ post, seed, say, done }: { post: Post | null; seed: string; 
     catch (e) { say((e as Error).message); }
     setDrafting(false);
   }
+  async function getHooks() {
+    setHookBusy(true);
+    try { setHooks((await api<{ hooks: { formula: string; hook: string }[] }>("/api/ai/hooks", { method: "POST", body: JSON.stringify({ text: text.trim() || idea }) })).hooks); }
+    catch (e) { say((e as Error).message); }
+    setHookBusy(false);
+  }
+  const useHook = (h: string) => { const nl = text.indexOf("\n"); setText(nl >= 0 ? h + text.slice(nl) : h); setHooks([]); };
+  const placeholder = hasPlaceholder(text);
   function style(id: string) {
     const el = ta.current; if (!el) return;
     const { selectionStart: a, selectionEnd: b } = el;
@@ -191,13 +220,20 @@ function Composer({ post, seed, say, done }: { post: Post | null; seed: string; 
           <span className="count">Select text, then pick a style. Styled letters look bold/italic in the feed but screen readers spell them out and search can&apos;t index them, so keep it to a few words.</span>
           <span className={`count${over ? " over" : ""}`}>{chars} / {MAX}</span>
         </div>
-        <div className="field">
+        <div className="row">
+          <button type="button" className="btn" disabled={hookBusy || !(text.trim() || idea.trim())} onClick={getHooks}>{hookBusy ? "Thinking…" : "3 alternative hooks"}</button>
+          <button type="button" className="btn" disabled={!text.trim()} onClick={() => addToCollection("swipe", { id: uid(), title: text.split("\n")[0].slice(0, 50), kind: "post", text, createdAt: new Date().toISOString() }).then(() => say("Saved to Library"), (e: Error) => say(e.message))}>Save to Library</button>
+        </div>
+        {hooks.length > 0 && <div className="hooks">{hooks.map((h, i) => <button type="button" key={i} className="hook" onClick={() => useHook(h.hook)}>{h.hook}<small>{h.formula}</small></button>)}</div>}
+        <AiCheck text={text} onClean={() => setText(cleanTypography(text))} />
+        {placeholder && <p className="err" role="alert" style={{ margin: "12px 0 0" }}>This post still has {"{{placeholders}}"} or [add: …] markers. It can be saved as a draft but not approved or published.</p>}
+        <div className="field" style={{ marginTop: 14 }}>
           <label htmlFor="when">Publish at (your local time)</label>
           <input id="when" type="datetime-local" className="input" style={{ maxWidth: 260 }} value={when} onChange={(e) => setWhen(e.target.value)} />
         </div>
         <div className="row">
           <button className="btn" disabled={saving || !text.trim() || over} onClick={() => save(false)}>Save draft</button>
-          <button className="btn primary" disabled={saving || !text.trim() || over || !when} onClick={() => save(true)}>Approve &amp; schedule</button>
+          <button className="btn primary" disabled={saving || !text.trim() || over || !when || placeholder} onClick={() => save(true)}>Approve &amp; schedule</button>
         </div>
       </div>
       <div className="card" aria-label="LinkedIn preview">
@@ -208,6 +244,23 @@ function Composer({ post, seed, say, done }: { post: Post | null; seed: string; 
       </div>
     </div>
   </>);
+}
+
+function AiCheck({ text, onClean }: { text: string; onClean: () => void }) {
+  const r = useMemo(() => (text.trim().length >= 60 ? scoreText(text) : null), [text]);
+  if (!r) return null;
+  const tone = (n: number) => (n >= 70 ? "" : n >= 50 ? "mid" : "low");
+  const dirty = cleanTypography(text) !== text;
+  return (
+    <div className="aitell" aria-label="AI-tell check">
+      <div className="hd"><b>Sounds human? {Math.round(r.score)}/100 <span className={`badge ${r.verdict === "PASS" ? "published" : r.verdict === "REVIEW" ? "publishing" : "failed"}`}>{r.verdict}</span></b>
+        {dirty && <button type="button" className="btn" onClick={onClean}>Fix typography</button>}</div>
+      {r.checks.map((c) => <div className="ck" key={c.name} title={c.detail}><span>{c.name}</span><div className="meter"><i className={tone(c.score)} style={{ width: `${c.score}%` }} /></div></div>)}
+      {r.stock.length > 0 && <p className="meta" style={{ margin: "8px 0 0" }}>Stock words: {r.stock.slice(0, 6).join(", ")}</p>}
+      {r.tells.map((t) => <p key={t.name} className="meta" style={{ margin: "4px 0 0" }}>{t.name}: {t.fix}</p>)}
+      <p className="meta" style={{ margin: "8px 0 0" }}>Local heuristics based on the vendored li-human rules, not a real AI detector. Em dashes and curly quotes are the usual giveaways.</p>
+    </div>
+  );
 }
 
 function Skills({ skills }: { skills: Skill[] }) {
