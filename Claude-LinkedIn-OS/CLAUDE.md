@@ -1,0 +1,15 @@
+# Claude LinkedIn OS
+
+Home for every LinkedIn post: drafts, the schedule, and what was published.
+
+## Where things live
+- `data/posts.json` is the post database. Statuses: `draft` -> `approved` -> `publishing` -> `published` | `failed`.
+- `.claude/skills/` holds 24 LinkedIn skills (symlinks into `skills-vendor/`, MIT, third-party). Run `npm run skills:index` after adding one.
+- `app/` is the Next.js UI. `app/api/cron/publish` publishes approved posts that are due.
+
+## Rules when working here
+1. Never publish, and never set a post to `approved`, unless the user approved that exact text and time in this conversation.
+2. Draft with `/li-post` or `/linkedin-post-writer`, then run `/li-human` or `/linkedin-humanizer` before showing the draft.
+3. Add drafts to `data/posts.json` as `status: "draft"` with a UUID `id`, ISO `scheduledAt` (UTC) and `createdAt`/`updatedAt`. Show the user the exact text first.
+4. To publish from Claude instead of the cron, use `/publish-to-linkedin`: `--dry-run`, show the payload, get a yes, then publish. Record the returned URL and URN on the post and set `published`.
+5. Vendored skills are third-party code. Do not edit `skills-vendor/`; review changes before updating it.
