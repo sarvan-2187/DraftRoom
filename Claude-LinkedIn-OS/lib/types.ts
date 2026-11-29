@@ -16,3 +16,8 @@ export interface Post {
 export interface Db { posts: Post[] }
 
 export const MAX_CHARS = 3000;
+
+/** LinkedIn counts characters, not UTF-16 units; styled Unicode letters are 2 units each. */
+export const len = (t: string) => [...t].length;
+
+export interface Voice { samples: string[]; profile: string }

@@ -13,3 +13,11 @@ Home for every LinkedIn post: drafts, the schedule, and what was published.
 3. Add drafts to `data/posts.json` as `status: "draft"` with a UUID `id`, ISO `scheduledAt` (UTC) and `createdAt`/`updatedAt`. Show the user the exact text first.
 4. To publish from Claude instead of the cron, use `/publish-to-linkedin`: `--dry-run`, show the payload, get a yes, then publish. Record the returned URL and URN on the post and set `published`.
 5. Vendored skills are third-party code. Do not edit `skills-vendor/`; review changes before updating it.
+
+## Voice
+- `data/voice.json` holds `samples` (the author's real posts) and `profile`. When the user sends posts, append them to `samples` verbatim and regenerate `profile` from them. Read it before drafting anything, including inside `/li-post`, which asks for a voice file.
+
+## Visuals through Claude Code
+- If the Canva connector is available, use it for prompt-driven designs (carousels, posts, pamphlets, video) and give the user the edit link. Do not publish or share a design without being asked.
+- Carousels ship as PDF document posts. The app's cron only publishes text posts.
+- Styled Unicode (bold/italic letters) goes in at most a few words per post.

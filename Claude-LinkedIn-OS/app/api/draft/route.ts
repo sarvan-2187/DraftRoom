@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fail } from "@/lib/http";
+import { voicePrompt } from "@/lib/voice";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +19,16 @@ export async function POST(req: NextRequest) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return fail("ANTHROPIC_API_KEY is not set.", 503);
   try {
-    const { idea, voice } = (await req.json()) as { idea?: string; voice?: string };
+    const { idea } = (await req.json()) as { idea?: string };
     if (!idea?.trim()) return fail("Describe the idea first.", 400);
+    const voice = await voicePrompt();
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
         model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
         max_tokens: 1200,
-        system: SYSTEM + (voice?.trim() ? `\n\nAuthor's voice notes:\n${voice.trim()}` : ""),
+        system: SYSTEM + (voice ? `\n\n${voice}` : ""),
         messages: [{ role: "user", content: idea.trim() }],
       }),
     });

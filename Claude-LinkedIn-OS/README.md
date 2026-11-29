@@ -16,6 +16,9 @@ Only **approved** posts are ever published, and only once their time has passed.
 | `data/posts.json` | The post database, committed to git (the repo is the home for all posts) |
 | `app/api/cron/publish` | Vercel Cron target. Publishes due, approved posts through LinkedIn's official Posts API |
 | `.claude/skills/` | 24 LinkedIn skills for Claude Code (below) |
+| Studio | Carousel (PDF for LinkedIn document posts), image, pamphlet and video generation, each with **Open in Canva** |
+| Voice | Paste your real posts; every draft, carousel and caption is written to match them |
+| Composer toolbar | Sans / serif / mono bold and italic, underline, strike, using Unicode math letters (the Cambria Math range) |
 | `middleware.ts` | Password gate. In production the app refuses to serve without `APP_PASSWORD` |
 
 ### Installed skills (all MIT, vendored unmodified in `skills-vendor/`)
@@ -24,6 +27,20 @@ Only **approved** posts are ever published, and only once their time has passed.
 - [`aaitor/skill-publish-to-linkedin`](https://github.com/aaitor/skill-publish-to-linkedin): publisher on the official LinkedIn API, stdlib-only Python
 
 Some `linkedin-skills` features call Publora or Apify and need their own keys (see `skills-vendor/linkedin-skills/.env.example`). The UI and cron don't need them.
+
+## Studio, voice and formatting
+
+**Formatting.** LinkedIn has no rich text, so the composer converts selected text to Unicode Mathematical Alphanumeric letters (𝗦𝗮𝗻𝘀 𝗯𝗼𝗹𝗱, 𝐒𝐞𝐫𝐢𝐟 𝐛𝐨𝐥𝐝, 𝑆𝑒𝑟𝑖𝑓 𝑖𝑡𝑎𝑙𝑖𝑐, 𝚖𝚘𝚗𝚘). Screen readers spell these out letter by letter and search can't index them, so use them for a few words, not whole posts. "Plain" reverses any style.
+
+**Voice.** Paste posts in the Voice tab, then "Build voice profile with Claude". Samples and profile are stored in `data/voice.json` and injected into every generation.
+
+**Carousel.** Claude writes the slides and a caption; pick a theme; edit any slide; Download PDF (1080x1350 per page) and upload it as a LinkedIn document post. The cron and API publish text posts only.
+
+**Image and video** use [Replicate](https://replicate.com) because Anthropic models don't generate media. Set `REPLICATE_API_TOKEN`; choose models with `REPLICATE_IMAGE_MODEL` and `REPLICATE_VIDEO_MODEL` (defaults are unverified guesses, so check the current catalogue). Output links expire in about an hour, so download what you want. Video is billed per run.
+
+**Pamphlet.** Pick a type and layout (tri-fold or single sheet), Claude writes the copy, optionally generate a cover image, then Download PDF. Treat it as a first draft and refine it in Canva.
+
+**Open in Canva** opens Canva's template search for the format and copies your prompt to the clipboard for Magic Design. Canva offers no public prompt-to-design API for personal accounts, so true prompt-driven Canva generation happens through Claude Code with the Canva connector (see `CLAUDE.md`).
 
 ## Run locally
 ```bash

@@ -1,4 +1,4 @@
-import { MAX_CHARS } from "./types";
+import { MAX_CHARS, len } from "./types";
 
 const API_VERSION = process.env.LINKEDIN_VERSION || "202610";
 
@@ -30,7 +30,7 @@ export async function publishToLinkedIn(text: string): Promise<{ urn: string; ur
   const token = process.env.LINKEDIN_ACCESS_TOKEN;
   if (!token) throw new Error("LINKEDIN_ACCESS_TOKEN is not set.");
   if (!text.trim()) throw new Error("Post is empty.");
-  if (text.length > MAX_CHARS) throw new Error(`Post is ${text.length} chars; limit is ${MAX_CHARS}.`);
+  if (len(text) > MAX_CHARS) throw new Error(`Post is ${len(text)} chars; limit is ${MAX_CHARS}.`);
 
   const res = await fetch("https://api.linkedin.com/rest/posts", {
     method: "POST",

@@ -1,14 +1,18 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./shared";
+import Studio from "./Studio";
+import Voice from "./Voice";
+import { STYLES, applyStyle } from "@/lib/unicode";
 
 type Status = "draft" | "approved" | "publishing" | "published" | "failed";
 interface Post { id: string; text: string; status: Status; scheduledAt: string | null; publishedAt?: string; url?: string; error?: string }
 interface Skill { name: string; description: string; source: string }
 interface Health {
   password: boolean; cron: boolean; storage: string; claude: boolean;
-  linkedin: { ok: boolean; name?: string; error?: string };
+  linkedin: { ok: boolean; name?: string; error?: string }; media: boolean;
 }
-type View = "queue" | "compose" | "skills" | "setup";
+type View = "queue" | "compose" | "studio" | "voice" | "skills" | "setup";
 
 const MAX = 3000;
 const fmt = (iso: string | null) =>
@@ -19,18 +23,12 @@ const toLocalInput = (iso: string | null) => {
   return d.toISOString().slice(0, 16);
 };
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { "content-type": "application/json" } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
-  return data as T;
-}
-
 export default function Dashboard({ skills }: { skills: Skill[] }) {
   const [view, setView] = useState<View>("queue");
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Post | null>(null);
+  const [seed, setSeed] = useState("");
   const [toast, setToast] = useState("");
 
   const say = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), 4000); }, []);
@@ -53,14 +51,18 @@ export default function Dashboard({ skills }: { skills: Skill[] }) {
         <div className="brand"><i /> Claude LinkedIn OS</div>
         {nav("queue", "Queue", queued || undefined)}
         {nav("compose", editing ? "Edit post" : "Compose")}
+        {nav("studio", "Studio")}
+        {nav("voice", "Voice")}
         {nav("skills", "Skills", skills.length)}
         {nav("setup", "Setup")}
       </aside>
       <main className="main">
         {view === "queue" && <Queue posts={posts} loading={loading} reload={load} say={say}
           edit={(p) => { setEditing(p); setView("compose"); }} />}
-        {view === "compose" && <Composer key={editing?.id ?? "new"} post={editing} say={say}
-          done={() => { setEditing(null); setView("queue"); load(); }} />}
+        {view === "studio" && <Studio say={say} onCompose={(t) => { setSeed(t); setEditing(null); setView("compose"); }} />}
+        {view === "voice" && <Voice say={say} />}
+        {view === "compose" && <Composer key={(editing?.id ?? "new") + seed.length} post={editing} seed={seed} say={say}
+          done={() => { setEditing(null); setSeed(""); setView("queue"); load(); }} />}
         {view === "skills" && <Skills skills={skills} />}
         {view === "setup" && <Setup />}
       </main>
@@ -129,19 +131,29 @@ function Queue({ posts, loading, reload, say, edit }: { posts: Post[]; loading: 
   </>);
 }
 
-function Composer({ post, say, done }: { post: Post | null; say: (m: string) => void; done: () => void }) {
-  const [text, setText] = useState(post?.text ?? "");
+function Composer({ post, seed, say, done }: { post: Post | null; seed: string; say: (m: string) => void; done: () => void }) {
+  const [text, setText] = useState(post?.text ?? seed);
+  const ta = useRef<HTMLTextAreaElement>(null);
   const [when, setWhen] = useState(toLocalInput(post?.scheduledAt ?? null));
   const [idea, setIdea] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const over = text.length > MAX;
+  const chars = [...text].length;
+  const over = chars > MAX;
 
   async function draft() {
     setDrafting(true);
     try { setText((await api<{ text: string }>("/api/draft", { method: "POST", body: JSON.stringify({ idea }) })).text); }
     catch (e) { say((e as Error).message); }
     setDrafting(false);
+  }
+  function style(id: string) {
+    const el = ta.current; if (!el) return;
+    const { selectionStart: a, selectionEnd: b } = el;
+    if (a === b) { say("Select some text first."); return; }
+    const out = applyStyle(text.slice(a, b), id);
+    setText(text.slice(0, a) + out + text.slice(b));
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a, a + out.length); });
   }
   async function save(approve: boolean) {
     setSaving(true);
@@ -169,8 +181,15 @@ function Composer({ post, say, done }: { post: Post | null; say: (m: string) => 
         </div>
         <div className="field">
           <label htmlFor="text">Post</label>
-          <textarea id="text" value={text} onChange={(e) => setText(e.target.value)} />
-          <span className={`count${over ? " over" : ""}`}>{text.length} / {MAX}</span>
+          <div className="fmt" role="toolbar" aria-label="Text formatting">
+            <button type="button" className="btn" onClick={() => style("plain")}>Plain</button>
+            {STYLES.map((x) => <button type="button" key={x.id} className="btn" title={x.label} aria-label={x.label} onClick={() => style(x.id)}><span className="g">{x.sample}</span> {x.label}</button>)}
+            <button type="button" className="btn" onClick={() => style("underline")}>U&#818;nderline</button>
+            <button type="button" className="btn" onClick={() => style("strike")}>S&#822;trike</button>
+          </div>
+          <textarea id="text" ref={ta} value={text} onChange={(e) => setText(e.target.value)} />
+          <span className="count">Select text, then pick a style. Styled letters look bold/italic in the feed but screen readers spell them out and search can&apos;t index them, so keep it to a few words.</span>
+          <span className={`count${over ? " over" : ""}`}>{chars} / {MAX}</span>
         </div>
         <div className="field">
           <label htmlFor="when">Publish at (your local time)</label>
@@ -222,7 +241,8 @@ function Setup() {
       {row(h.cron, "Cron secret", "CRON_SECRET authorizes the scheduled publisher.")}
       {row(h.storage === "github" || h.storage === "local-file", `Storage: ${h.storage}`, "GITHUB_TOKEN + GITHUB_REPO store posts as data/posts.json in your repo.")}
       {row(h.linkedin.ok, h.linkedin.ok ? `LinkedIn: ${h.linkedin.name}` : "LinkedIn not connected", h.linkedin.error ?? "Token valid. LinkedIn tokens last about 60 days.")}
-      {row(h.claude, "Claude drafting", "ANTHROPIC_API_KEY enables Draft with Claude.")}
+      {row(h.claude, "Claude drafting", "ANTHROPIC_API_KEY enables drafting, carousels, pamphlets and the voice profile.")}
+      {row(h.media, "Image + video generation", "REPLICATE_API_TOKEN enables the Studio image and video tabs.")}
     </div>}
   </>);
 }

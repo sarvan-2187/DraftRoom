@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mutate } from "@/lib/store";
 import { fail } from "@/lib/http";
-import { MAX_CHARS } from "@/lib/types";
+import { MAX_CHARS, len } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: { id: string } };
@@ -15,7 +15,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       if (p.status === "published" || p.status === "publishing") throw Object.assign(new Error("Already published."), { code: 409 });
       if (b.text !== undefined) {
         const t = b.text.trim();
-        if (!t || t.length > MAX_CHARS) throw Object.assign(new Error(`Text must be 1-${MAX_CHARS} chars.`), { code: 400 });
+        if (!t || len(t) > MAX_CHARS) throw Object.assign(new Error(`Text must be 1-${MAX_CHARS} chars.`), { code: 400 });
         p.text = t;
       }
       if (b.scheduledAt !== undefined) {
