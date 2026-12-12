@@ -1,7 +1,8 @@
 name: Desktop app
 
 # Builds the Draftroom installers on each OS. Run it from the Actions tab to get them as
-# artifacts, or push a tag like v1.0.0 to also publish them as a GitHub Release.
+# artifacts. To release: on github.com, Releases -> Draft a new release -> new tag v1.0.0 on
+# main -> Publish (or push the tag). This workflow then attaches the installers to it.
 on:
   workflow_dispatch:
   push:
@@ -78,7 +79,16 @@ jobs:
         run: |
           ls -la dist
           (cd dist && sha256sum * > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Draftroom $GITHUB_REF_NAME" \
-            --notes-file .github/release-notes.md \
-            --verify-tag
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Release made on github.com ("Draft a new release"): attach the installers to it,
+            # and fill in the notes if it was published without any.
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file .github/release-notes.md
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "Draftroom $GITHUB_REF_NAME" \
+              --notes-file .github/release-notes.md \
+              --verify-tag
+          fi
