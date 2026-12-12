@@ -20,7 +20,9 @@ These builds aren't code-signed yet, so your system will warn you once:
 
 ## Set up
 
-1. **AI engine:** open **Setup → AI engine**. If you're signed in to the `claude`, `codex` or `agy` CLI on this computer, Draftroom uses that login. Otherwise add `ANTHROPIC_API_KEY`. Press **Test** to check it.
+A short tour walks you through these on first launch.
+
+1. **AI engine:** open **Setup → AI engine**. If you're signed in to the `claude`, `codex`, `agy`, `copilot`, `opencode` or `grok` CLI on this computer, Draftroom uses that login. Otherwise add `ANTHROPIC_API_KEY`. Press **Test** to check it.
 2. **LinkedIn:** tray icon → **Settings file**, add `LINKEDIN_ACCESS_TOKEN`, then **Restart server**. Tokens last about 60 days.
 3. **Voice:** paste a few of your real posts under **Voice** so drafts sound like you.
 

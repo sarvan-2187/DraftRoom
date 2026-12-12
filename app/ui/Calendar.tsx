@@ -51,7 +51,6 @@ export default function Calendar({ posts, reload, say, open }: { posts: Post[]; 
   const whenFor = (date: string) => { const d = new Date(`${date}T09:00`); return isNaN(+d) ? undefined : d.toISOString(); };
 
   return (<>
-    <h1>Calendar</h1>
     <p className="lede">Drag a post to another day to reschedule it. Time of day is kept; unscheduled posts land at 09:00.</p>
     <div className="row" style={{ marginBottom: 12 }}>
       <button className="btn" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Previous month">←</button>

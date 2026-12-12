@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./shared";
 
-type Provider = "api" | "claude" | "codex" | "agy";
+type Provider = "api" | "claude" | "codex" | "agy" | "copilot" | "opencode" | "grok";
+// Headless flags for these CLIs are new and still moving; say so next to them.
+const EXPERIMENTAL: Provider[] = ["copilot", "opencode", "grok"];
 type Choice = Provider | "auto";
 interface State { id: Provider; label: string; installed: boolean; loggedIn: boolean | null; detail: string }
 interface Snap { choice: Choice; active: Provider | null; providers: State[]; selfHosted: boolean }
@@ -28,6 +30,7 @@ export default function AiEngine({ onChange }: { onChange?: () => void }) {
     try {
       const r = await api<{ ok: boolean; reply: string; ms: number }>("/api/ai-provider", { method: "POST", body: JSON.stringify({ test: id }) });
       setMsg((m) => ({ ...m, [id]: r.ok ? `Works (${(r.ms / 1000).toFixed(1)}s).` : `Answered, but oddly: ${r.reply}` }));
+      onChange?.();
     } catch (e) { setMsg((m) => ({ ...m, [id]: (e as Error).message })); }
     setBusy("");
   };
@@ -37,35 +40,33 @@ export default function AiEngine({ onChange }: { onChange?: () => void }) {
 
   return (
     <div className="card">
-      <h3 style={{ marginTop: 0 }}>AI engine</h3>
-      <p className="lede" style={{ marginTop: 0 }}>
+      <div className="head"><h3 style={{ margin: 0 }}>AI engine</h3><button type="button" className="btn" disabled={!!busy} onClick={() => load(true)}>Re-check</button></div>
+      <p className="lede" style={{ margin: "6px 0 4px" }}>
         {s.active ? <>Drafting runs on <b>{s.providers.find((p) => p.id === s.active)?.label}</b>.</> : "No engine is ready yet."}
-        {s.selfHosted ? " Self-hosted: your Claude, ChatGPT or Google login works through its CLI." : " On Vercel only the API key works; self-host to use a CLI login."}
+        {s.selfHosted ? " Any CLI you already sign in to works; it runs in an empty folder with your other secrets hidden." : " On Vercel only the API key works; self-host or use the desktop app for a CLI login."}
       </p>
-      <div role="radiogroup" aria-label="AI engine">
-        <label className="check" style={{ cursor: "pointer" }}>
+      <div role="radiogroup" aria-label="AI engine" className="engines">
+        <label className="eng">
           <input type="radio" name="ai" checked={s.choice === "auto"} disabled={!!busy} onChange={() => choose("auto")} />
-          <div>Automatic<small>API key if set, otherwise the first signed-in CLI: Claude, then Codex, then Antigravity.</small></div>
+          <div>Automatic<small>The API key if set, otherwise the first signed-in CLI in this list.</small></div>
+          <span />
         </label>
         {s.providers.map((p) => (
-          <label key={p.id} className="check" style={{ cursor: "pointer" }}>
+          <label key={p.id} className="eng">
             <input type="radio" name="ai" checked={s.choice === p.id} disabled={!!busy} onChange={() => choose(p.id)} />
             <div>
-              <span className={`dot${ready(p) ? " on" : ""}`} style={{ display: "inline-block", marginRight: 8, marginTop: 0 }} />
-              {p.label}
+              <span className={`dot${ready(p) ? " on" : ""}`} style={{ display: "inline-block", margin: "0 8px 0 0", verticalAlign: 0 }} aria-hidden="true" />
+              {p.label}{EXPERIMENTAL.includes(p.id) && <span className="tag">Experimental</span>}
               <small>{p.detail}</small>
               {msg[p.id] && <small role="status">{msg[p.id]}</small>}
-              {p.installed && (
-                <button type="button" className="btn" style={{ marginTop: 6 }} disabled={!!busy} onClick={(e) => { e.preventDefault(); test(p.id); }}>
-                  {busy === p.id ? "Testing…" : "Test"}
-                </button>
-              )}
             </div>
+            {p.installed
+              ? <button type="button" className="btn" disabled={!!busy} onClick={(e) => { e.preventDefault(); test(p.id); }}>{busy === p.id ? "Testing…" : "Test"}</button>
+              : <span />}
           </label>
         ))}
       </div>
-      {msg.all && <p className="lede" role="alert">{msg.all}</p>}
-      <button type="button" className="btn" disabled={!!busy} onClick={() => load(true)}>Re-check</button>
+      {msg.all && <p className="err" role="alert">{msg.all}</p>}
     </div>
   );
 }

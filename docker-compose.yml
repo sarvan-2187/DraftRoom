@@ -4,6 +4,7 @@ name: draftroom
 # Use your Claude login:   docker compose exec -it app claude        (sign in once, then /exit)
 #   or put CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token` on your machine) in .env
 # Use your ChatGPT login:  docker compose exec -it app codex login --device-auth
+# Copilot / OpenCode: build with AI_CLIS="claude codex copilot opencode", then `copilot login` or `opencode auth login`
 services:
   app:
     build:
@@ -20,6 +21,8 @@ services:
       - draftroom-data:/app/data  # posts, ideas, voice, metrics (plain JSON)
       - claude-login:/home/app/.claude
       - codex-login:/home/app/.codex
+      - copilot-login:/home/app/.copilot
+      - opencode-login:/home/app/.local/share/opencode
 
   caddy:
     image: caddy:2
@@ -37,4 +40,6 @@ volumes:
   draftroom-data:
   claude-login:
   codex-login:
+  copilot-login:
+  opencode-login:
   caddy-data:

@@ -31,7 +31,7 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 - **It writes like you.** Paste your real posts once; every draft, carousel and caption is matched to them.
 - **Nothing goes out unreviewed.** Drafts never publish. Only posts you explicitly approve, at the time you chose.
 - **It's Claude-native.** 24 LinkedIn skills are installed for Claude Code, and the same Claude powers the app.
-- **Bring your own AI login.** Self-hosted or on the desktop, drafting runs through the `claude`, `codex` or `agy` CLI you're already signed in to. An API key also works.
+- **Bring your own AI login.** Self-hosted or on the desktop, drafting runs through an AI CLI you're already signed in to: Claude Code, Codex, Antigravity, Copilot, OpenCode or Grok Build. An API key also works.
 - **The repo is the database.** Posts, ideas and metrics are JSON files in git. No external database to run or pay for.
 
 ## What you can do
@@ -50,7 +50,7 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/calendar.png" alt="Calendar"><br><sub><b>Calendar.</b> Drag a post to a new day; the time of day is kept.</sub></td>
-<td width="50%"><img src="docs/screenshots/queue.png" alt="Queue"><br><sub><b>Queue.</b> Draft, approved, published and failed, with a 14-day strip.</sub></td>
+<td width="50%"><img src="docs/screenshots/queue.png" alt="Queue"><br><sub><b>Queue.</b> The next post to go out up top, then drafts, approved, published and failed.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/carousel.png" alt="Carousel studio"><br><sub><b>Studio.</b> Claude writes the slides; edit any of them; download a 1080×1350 PDF.</sub></td>
@@ -82,7 +82,7 @@ flowchart LR
 |---|---|
 | UI | Next.js 14 App Router, TypeScript (strict), plain CSS, [Geist](https://vercel.com/font) |
 | Storage | JSON files in `data/`: a local volume when self-hosted, the GitHub Contents API on Vercel |
-| AI | One of: Anthropic API key, or your Claude / ChatGPT / Google login through the `claude`, `codex` or `agy` CLI (`lib/ai.ts`) |
+| AI | One of: Anthropic API key, or your login through the `claude`, `codex`, `agy`, `copilot`, `opencode` or `grok` CLI (`lib/ai.ts`) |
 | Media | [Replicate](https://replicate.com) for image and video (Anthropic models don't generate media) |
 | Publishing | LinkedIn Posts API (`w_member_social`) from a Vercel Cron route, or the built-in scheduler when self-hosted |
 | Skills | 24 vendored LinkedIn skills in `.claude/skills` for Claude Code |
@@ -102,7 +102,7 @@ This app can post to a real account, so the defaults are strict.
 
 | | Best for | AI engine | Publishing |
 |---|---|---|---|
-| [**Desktop app**](#desktop-app) | Just you, on your own computer | Your `claude` / `codex` / `agy` login, or an API key | Built-in scheduler, while the app runs (it sits in the tray) |
+| [**Desktop app**](#desktop-app) | Just you, on your own computer | Your AI CLI login (Claude, Codex, Copilot and others), or an API key | Built-in scheduler, while the app runs (it sits in the tray) |
 | [**Docker**](#self-host-with-docker) | An always-on home server or VPS | Your Claude or ChatGPT login, or an API key | Built-in scheduler, every minute |
 | [**Vercel**](#deploy-on-vercel) | Zero servers | API key only (no CLI on serverless) | Vercel Cron (daily on the free plan) |
 
@@ -117,6 +117,8 @@ npm run dev                    # http://localhost:3000
 ```
 
 Locally, posts are saved to `data/posts.json`. For drafting, carousels, pamphlets, hooks and audits, either sign in to one of the AI CLIs (see [Use your own AI login](#use-your-own-ai-login)) or add `ANTHROPIC_API_KEY`.
+
+On first launch a short tour points at the five things to set up: AI engine, voice samples, a first draft, a scheduled post and LinkedIn. Each step ticks off when you actually do it, and **Setup → Replay tour** brings it back.
 
 ## Deploy on Vercel
 
@@ -142,7 +144,7 @@ Locally, posts are saved to `data/posts.json`. For drafting, carousels, pamphlet
 | `DATA_DIR` | no | Where JSON data lives when not using GitHub storage (default `./data`; `/app/data` in Docker) |
 | `DISABLE_SCHEDULER` | no | `1` turns off the built-in scheduler (self-host) |
 | `DOMAIN` | https profile | Public domain for Caddy |
-| `AI_PROVIDER` | no | `auto` (default), `api`, `claude`, `codex` or `agy`. The Setup tab overrides it |
+| `AI_PROVIDER` | no | `auto` (default), `api`, `claude`, `codex`, `agy`, `copilot`, `opencode` or `grok`. The Setup tab overrides it |
 | `ANTHROPIC_API_KEY` | for AI on Vercel | The `api` engine. The only one that works on Vercel |
 | `ANTHROPIC_MODEL` | no | Default `claude-sonnet-5-5` |
 | `CLAUDE_CODE_OAUTH_TOKEN` | no | Your Claude login for Docker, from `claude setup-token` |
@@ -168,9 +170,14 @@ When Draftroom runs on a machine you control (desktop, Docker, or `npm start`), 
 | **Claude login** | `claude` (Claude Code), then sign in | `claude -p` with tools, MCP and settings turned off |
 | **ChatGPT login** | `codex login` (`--device-auth` on a server) | `codex exec --sandbox read-only --ephemeral` |
 | **Google login** | `agy` (Antigravity CLI), then sign in | `agy -p --output-format json` |
+| **GitHub login** *(experimental)* | `copilot login`, or `COPILOT_GITHUB_TOKEN` | `copilot -p -s` with shell, write, url and memory tools denied |
+| **OpenCode** *(experimental)* | `opencode auth login` (any provider OpenCode supports) | `opencode run --format json` with a deny-all permission config |
+| **xAI login** *(experimental)* | `grok login`, or `XAI_API_KEY`. Cursor CLI users: `cursor-agent update --channel grok` | `grok -p --output-format json` with terminal, edit and web tools disallowed |
 | **API key** | `ANTHROPIC_API_KEY` | Anthropic Messages API |
 
-**Automatic** picks the API key if it's set, otherwise the first signed-in CLI, in the order Claude, Codex, Antigravity.
+**Automatic** picks the API key if it's set, otherwise the first signed-in CLI, in the order shown above.
+
+The three experimental engines were built from each CLI's published headless docs and tested against stand-ins, not the real CLIs. Their flags are new and still changing; if one fails, the Test button shows the CLI's own error. Cursor's CLI became Grok Build in late 2026, so it is the `grok` engine here.
 
 How it's kept contained:
 - Each run starts in an empty temporary folder, so the agent has no project files to read.
@@ -179,8 +186,9 @@ How it's kept contained:
 
 Things to know before relying on it:
 - **These are agents, not plain APIs.** Each request starts a CLI process (a few seconds of overhead) and counts against your plan's usage limits, not pay-per-token.
-- **Tool lockdown differs.** Claude's tools are switched off entirely. Codex runs in its read-only sandbox. Antigravity has no "no tools" flag, so Draftroom relies on headless mode refusing tools that need approval, plus the empty folder. If you paste untrusted text (like a fetched article into Repurpose), Claude is the most locked-down choice.
+- **Tool lockdown differs.** Claude's tools are switched off entirely. Codex runs in its read-only sandbox. Antigravity has no "no tools" flag, so Draftroom relies on headless mode refusing tools that need approval, plus the empty folder. Copilot gets no `--allow-*` flags (so approvals are refused) and an explicit deny list. OpenCode and Grok get deny rules whose exact coverage depends on the CLI version. If you paste untrusted text (like a fetched article into Repurpose), Claude is the most locked-down choice.
 - **Personal use.** Using your own subscription for your own posts fits how these CLIs are meant to be used. Don't put a Draftroom instance that uses your login in front of other people. Check each provider's terms if you're unsure.
+- **Copilot and `GITHUB_TOKEN`:** `GITHUB_TOKEN` is Draftroom's storage token and is never passed to any CLI. Use `copilot login` or `COPILOT_GITHUB_TOKEN`.
 - **Antigravity in Docker:** its login lives in your OS keyring, which a container can't reach. Use it from the desktop app or a plain `npm start` on your machine instead.
 
 ## Desktop app

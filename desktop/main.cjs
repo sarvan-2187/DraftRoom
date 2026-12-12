@@ -1,5 +1,5 @@
 // Draftroom desktop: runs the same Next.js server on 127.0.0.1 and shows it in a window.
-// Data stays on this computer, and the AI engine can use the claude / codex / agy logins
+// Data stays on this computer, and the AI engine can use the claude, codex, agy, copilot, opencode or grok logins
 // that already exist here.
 const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, session, shell } = require("electron");
 const { spawn, execFile } = require("child_process");
@@ -47,11 +47,15 @@ LINKEDIN_ACCESS_TOKEN=
 LINKEDIN_PERSON_URN=
 
 # AI engine. With nothing set, Draftroom uses whichever CLI you are signed in to:
-# claude (Claude Code), codex (ChatGPT) or agy (Antigravity). Pick one in Setup.
+# claude (Claude Code), codex (ChatGPT), agy (Antigravity), copilot (GitHub),
+# opencode or grok (Grok Build, formerly Cursor). Pick one in Setup.
 ANTHROPIC_API_KEY=
 CLAUDE_BIN=
 CODEX_BIN=
 AGY_BIN=
+COPILOT_BIN=
+OPENCODE_BIN=
+GROK_BIN=
 
 # Image and video generation (optional)
 REPLICATE_API_TOKEN=

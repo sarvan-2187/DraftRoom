@@ -7,6 +7,14 @@ export interface Skill { name: string; description: string; source: string; runn
 interface Msg { role: "user" | "assistant"; text: string }
 type Filter = "all" | "run" | "code";
 
+/** Grouped by the job you came to do, not by which vendor pack a skill came from. */
+const GROUPS: { title: string; names: string[] }[] = [
+  { title: "Write a post", names: ["li-post", "linkedin-post-writer", "li-carousel", "li-repurpose", "linkedin-repurposer", "linkedin-interviewer", "linkedin-hook-extractor"] },
+  { title: "Fix and review", names: ["li-human", "linkedin-humanizer", "li-audit", "li-profile", "linkedin-profile-optimizer"] },
+  { title: "Plan", names: ["li-plan", "linkedin-content-planner", "linkedin-employee-advocacy"] },
+  { title: "Engage", names: ["li-comment", "linkedin-comment-drafter", "li-reply", "linkedin-reply-handler", "li-dm", "li-inbox", "linkedin-engager-analytics", "linkedin-thread-monitor"] },
+];
+
 export default function Skills({ skills, openComposer, say }: { skills: Skill[]; openComposer: (s: Seed) => void; say: (m: string) => void }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -31,18 +39,22 @@ export default function Skills({ skills, openComposer, say }: { skills: Skill[];
       <input aria-label="Search skills" className="input" style={{ maxWidth: 320 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: post, comment, profile…" />
       {chip("all", "All")}{chip("run", "Runs here")}{chip("code", "Claude Code only")}
     </div>
-    <div className="skills">{shown.map((s) => (
-      <div key={s.name} className="card skill">
-        <h3>/{s.name}</h3><p>{s.description}</p>
-        {!s.runnable && <p className="skill-note">{s.note}</p>}
-        <div className="meta">
-          <span className="badge draft">{s.source}</span>
-          {s.runnable
-            ? <button className="btn primary" onClick={() => setOpen(s)}>Run</button>
-            : <button className="btn" onClick={() => { navigator.clipboard?.writeText(`/${s.name}`); say(`Copied /${s.name} for Claude Code.`); }}>Copy command</button>}
-        </div>
-      </div>
-    ))}</div>
+    {[...GROUPS, { title: "Other", names: shown.map((s) => s.name).filter((n) => !GROUPS.some((g) => g.names.includes(n))) }].map((g) => {
+      const items = g.names.map((n) => shown.find((s) => s.name === n)).filter((s): s is Skill => !!s);
+      if (!items.length) return null;
+      return (<section key={g.title}>
+        <h2 className="sk-group">{g.title}</h2>
+        {items.map((s) => (
+          <div key={s.name} className="sk-row">
+            <h3>/{s.name}</h3>
+            <div><p title={s.description}>{s.description}</p>{!s.runnable && <p className="skill-note">{s.note}</p>}</div>
+            {s.runnable
+              ? <button className="btn primary" onClick={() => setOpen(s)}>Run</button>
+              : <button className="btn" onClick={() => { navigator.clipboard?.writeText(`/${s.name}`); say(`Copied /${s.name} for Claude Code.`); }}>Copy command</button>}
+          </div>
+        ))}
+      </section>);
+    })}
     {!shown.length && <p className="lede">No skills match.</p>}
   </>);
 }
