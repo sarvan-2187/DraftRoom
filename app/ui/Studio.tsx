@@ -33,8 +33,13 @@ export default function Studio({ say, onCompose }: { say: (m: string) => void; o
   </>);
 }
 
-/** Print only `children` (rendered into a portal), at a given @page size, then clean up. */
-function usePrint(pageCss: string) {
+type DesktopBridge = { savePdf: (name: string) => Promise<string | null> };
+
+/**
+ * Print only `children` (rendered into a portal), at a given @page size, then clean up.
+ * In the desktop app this saves a PDF straight to disk instead of opening the print dialog.
+ */
+function usePrint(pageCss: string, fileName = "draftroom.pdf") {
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     if (!printing) return;
@@ -43,9 +48,13 @@ function usePrint(pageCss: string) {
     document.head.appendChild(style);
     const done = () => setPrinting(false);
     window.addEventListener("afterprint", done);
-    const t = setTimeout(() => window.print(), 250);
+    const desktop = (window as unknown as { draftroom?: DesktopBridge }).draftroom;
+    const t = setTimeout(() => {
+      if (desktop) desktop.savePdf(fileName).catch(() => null).finally(done);
+      else window.print();
+    }, 250);
     return () => { clearTimeout(t); style.remove(); window.removeEventListener("afterprint", done); };
-  }, [printing, pageCss]);
+  }, [printing, pageCss, fileName]);
   return { printing, print: () => setPrinting(true) };
 }
 
@@ -69,7 +78,7 @@ function Carousel({ seed, say, onCompose }: { seed: { slides: Slide[]; caption: 
   const [theme, setTheme] = useState<Theme>("ink"); const [handle, setHandle] = useState("");
   const [slides, setSlides] = useState<Slide[]>(seed?.slides ?? []); const [caption, setCaption] = useState(seed?.caption ?? "");
   const [busy, setBusy] = useState(false);
-  const { printing, print } = usePrint("size: 1080px 1350px;");
+  const { printing, print } = usePrint("size: 1080px 1350px;", "carousel.pdf");
 
   async function generate() {
     setBusy(true);
@@ -176,7 +185,7 @@ function PamphletGen({ say }: { say: (m: string) => void }) {
   const [p, setP] = useState<Pamphlet | null>(null); const [busy, setBusy] = useState(false);
   const img = useMedia("image");
   const landscape = layout === "tri-fold";
-  const { printing, print } = usePrint(landscape ? "size: A4 landscape;" : "size: A4 portrait;");
+  const { printing, print } = usePrint(landscape ? "size: A4 landscape;" : "size: A4 portrait;", "pamphlet.pdf");
 
   async function generate() {
     setBusy(true);

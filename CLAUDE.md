@@ -6,6 +6,8 @@ Home for every LinkedIn post: drafts, the schedule, and what was published.
 - `data/posts.json` is the post database. Statuses: `draft` -> `approved` -> `publishing` -> `published` | `failed`.
 - `.claude/skills/` holds 24 LinkedIn skills (symlinks into `skills-vendor/`, MIT, third-party). Run `npm run skills:index` after adding one.
 - `app/` is the Next.js UI. `app/api/cron/publish` publishes approved posts that are due.
+- `lib/ai.ts` picks the AI engine: API key, or the owner's `claude` / `codex` / `agy` CLI login. Keep the CLI sandboxing (empty temp cwd, minimal env, tools off) when changing it.
+- `desktop/` is the Electron shell. `npm run desktop` runs it; keep it low on memory (no extra processes, no hidden windows).
 
 ## Rules when working here
 1. Never publish, and never set a post to `approved`, unless the user approved that exact text and time in this conversation.

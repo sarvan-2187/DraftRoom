@@ -8,3 +8,4 @@ data
 docs
 *.tsbuildinfo
 next-env.d.ts
+desktop

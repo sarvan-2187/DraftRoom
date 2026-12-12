@@ -10,11 +10,12 @@ import Ideas from "./Ideas";
 import Engage from "./Engage";
 import Library from "./Library";
 import Insights from "./Insights";
+import AiEngine from "./AiEngine";
 import { STYLES, applyStyle } from "@/lib/unicode";
 
 interface Skill { name: string; description: string; source: string }
 interface Health {
-  password: boolean; cron: boolean; storage: string; claude: boolean;
+  password: boolean; cron: boolean; storage: string; claude: boolean; ai: string | null;
   linkedin: { ok: boolean; name?: string; error?: string }; media: boolean;
 }
 type View = "queue" | "calendar" | "compose" | "studio" | "ideas" | "engage" | "library" | "insights" | "voice" | "skills" | "setup";
@@ -282,20 +283,22 @@ function Skills({ skills }: { skills: Skill[] }) {
 
 function Setup() {
   const [h, setH] = useState<Health | null>(null);
-  useEffect(() => { api<Health>("/api/status").then(setH).catch(() => setH(null)); }, []);
+  const refresh = useCallback(() => { api<Health>("/api/status").then(setH).catch(() => setH(null)); }, []);
+  useEffect(refresh, [refresh]);
   const row = (ok: boolean, title: string, hint: string) => (
     <div className="check"><span className={`dot${ok ? " on" : ""}`} /><div>{title}<small>{hint}</small></div></div>
   );
   return (<>
     <h1>Setup</h1>
-    <p className="lede">Everything the app needs to publish for real. Values are set in Vercel, never here.</p>
+    <p className="lede">Everything the app needs to publish for real. Secrets live in environment variables (Vercel or your server&apos;s .env), never here.</p>
     {!h ? <p className="lede">Checking…</p> : <div className="card">
       {row(h.password, "Access password", "APP_PASSWORD protects this UI. Required in production.")}
       {row(h.cron, "Cron secret", "CRON_SECRET authorizes the scheduled publisher.")}
       {row(h.storage === "github" || h.storage === "local-file", `Storage: ${h.storage}`, "GITHUB_TOKEN + GITHUB_REPO store posts as data/posts.json in your repo.")}
       {row(h.linkedin.ok, h.linkedin.ok ? `LinkedIn: ${h.linkedin.name}` : "LinkedIn not connected", h.linkedin.error ?? "Token valid. LinkedIn tokens last about 60 days.")}
-      {row(h.claude, "Claude drafting", "ANTHROPIC_API_KEY enables drafting, carousels, pamphlets and the voice profile.")}
+      {row(h.claude, h.ai ? `AI drafting: ${h.ai}` : "AI drafting", "Drafting, carousels, pamphlets and the voice profile. Pick the engine below.")}
       {row(h.media, "Image + video generation", "REPLICATE_API_TOKEN enables the Studio image and video tabs.")}
     </div>}
+    <div style={{ marginTop: 16 }}><AiEngine onChange={refresh} /></div>
   </>);
 }

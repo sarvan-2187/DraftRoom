@@ -1,9 +1,15 @@
 name: draftroom
 # Self-host:  cp .env.example .env  (set APP_PASSWORD)  &&  docker compose up -d
 # With automatic HTTPS:  set DOMAIN in .env, then  docker compose --profile https up -d
+# Use your Claude login:   docker compose exec -it app claude        (sign in once, then /exit)
+#   or put CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token` on your machine) in .env
+# Use your ChatGPT login:  docker compose exec -it app codex login --device-auth
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        AI_CLIS: ${AI_CLIS-claude codex}   # set AI_CLIS= (empty) for an API-key-only image
     restart: unless-stopped
     env_file: .env
     environment:
@@ -12,6 +18,8 @@ services:
       - "127.0.0.1:3000:3000"   # local only; Caddy (profile "https") or your own proxy exposes it
     volumes:
       - draftroom-data:/app/data  # posts, ideas, voice, metrics (plain JSON)
+      - claude-login:/home/app/.claude
+      - codex-login:/home/app/.codex
 
   caddy:
     image: caddy:2
@@ -27,4 +35,6 @@ services:
 
 volumes:
   draftroom-data:
+  claude-login:
+  codex-login:
   caddy-data:

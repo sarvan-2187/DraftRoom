@@ -1,6 +1,6 @@
 // Indexes .claude/skills/*/SKILL.md frontmatter into lib/skills.generated.json for the UI.
-import { readdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { readdirSync, readFileSync, writeFileSync, realpathSync, statSync } from "node:fs";
+import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -11,6 +11,7 @@ const sourceOf = (real) =>
   : "linkedin-skills bundle";
 
 function frontmatter(text) {
+  text = text.replace(/\r\n/g, "\n");
   const m = text.match(/^---\n([\s\S]*?)\n---/);
   if (!m) return {};
   const lines = m[1].split("\n");
@@ -29,8 +30,15 @@ function frontmatter(text) {
   return out;
 }
 
+// Git on Windows may check symlinks out as small text files holding the target path.
+function skillDir(entry) {
+  const p = join(dir, entry);
+  if (statSync(p).isDirectory()) return realpathSync(p);
+  return resolve(dir, readFileSync(p, "utf8").trim());
+}
+
 const skills = readdirSync(dir).sort().map((entry) => {
-  const real = realpathSync(join(dir, entry));
+  const real = skillDir(entry);
   const fm = frontmatter(readFileSync(join(real, "SKILL.md"), "utf8"));
   return { name: fm.name || entry, description: (fm.description || "").slice(0, 400), source: sourceOf(real) };
 });

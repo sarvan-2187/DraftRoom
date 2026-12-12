@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fail } from "@/lib/http";
 import { voicePrompt } from "@/lib/voice";
+import { askClaude } from "@/lib/claude";
 
 export const dynamic = "force-dynamic";
 
@@ -16,25 +17,11 @@ Rules:
 Return only the post text.`;
 
 export async function POST(req: NextRequest) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return fail("ANTHROPIC_API_KEY is not set.", 503);
   try {
     const { idea } = (await req.json()) as { idea?: string };
     if (!idea?.trim()) return fail("Describe the idea first.", 400);
     const voice = await voicePrompt();
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({
-        model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-        max_tokens: 1200,
-        system: SYSTEM + (voice ? `\n\n${voice}` : ""),
-        messages: [{ role: "user", content: idea.trim() }],
-      }),
-    });
-    if (!res.ok) return fail(`Claude API error (${res.status}): ${(await res.text()).slice(0, 200)}`, 502);
-    const data = (await res.json()) as { content: { type: string; text?: string }[] };
-    const text = data.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    const text = await askClaude(SYSTEM + (voice ? `\n\n${voice}` : ""), idea.trim(), 1200);
     return NextResponse.json({ text });
   } catch (e) { return fail(e); }
 }

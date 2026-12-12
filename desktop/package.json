@@ -1,0 +1,77 @@
+{
+  "name": "draftroom-desktop",
+  "productName": "Draftroom",
+  "version": "0.1.0",
+  "description": "Draftroom as a desktop app: your LinkedIn posts, drafted with your own AI login.",
+  "author": "Draftroom",
+  "license": "MIT",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "server": "node prepare-server.mjs",
+    "start": "npm run server && electron .",
+    "dist": "npm run server && electron-builder --publish never",
+    "dist:mac": "npm run server && electron-builder --mac --publish never",
+    "dist:win": "npm run server && electron-builder --win --publish never",
+    "dist:linux": "npm run server && electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.draftroom.desktop",
+    "productName": "Draftroom",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "build/icon.png",
+      "build/tray.png",
+      "build/trayTemplate.png",
+      "build/trayTemplate@2x.png"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "syncDesktopName": true
+    },
+    "publish": null,
+    "afterPack": "./after-pack.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sarvan-2187/DraftRoom.git"
+  },
+  "desktopName": "draftroom.desktop"
+}

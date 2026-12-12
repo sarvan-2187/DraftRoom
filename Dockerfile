@@ -14,7 +14,20 @@ RUN npm run build
 FROM node:22-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 DATA_DIR=/app/data
-RUN addgroup -S -g 1000 app && adduser -S -u 1000 -G app app && mkdir -p /app/data && chown app:app /app/data
+RUN addgroup -S -g 1000 app && adduser -S -u 1000 -G app -h /home/app app && mkdir -p /app/data && chown app:app /app/data
+
+# AI CLIs, so drafting can use your Claude or ChatGPT login instead of an API key.
+# Build with --build-arg AI_CLIS="" for a smaller image that only uses ANTHROPIC_API_KEY.
+ARG AI_CLIS="claude codex"
+ARG CLAUDE_CODE_VERSION=2.1.346
+ARG CODEX_VERSION=0.177.3
+RUN set -e; pkgs=""; \
+    case " $AI_CLIS " in *" claude "*) apk add --no-cache libgcc libstdc++ ripgrep; pkgs="$pkgs @anthropic-ai/claude-code@$CLAUDE_CODE_VERSION";; esac; \
+    case " $AI_CLIS " in *" codex "*) pkgs="$pkgs @openai/codex@$CODEX_VERSION";; esac; \
+    if [ -n "$pkgs" ]; then npm install -g --no-audit --no-fund $pkgs && npm cache clean --force; fi; \
+    mkdir -p /home/app/.claude /home/app/.codex && chown -R app:app /home/app
+# Logins live in these folders; docker-compose keeps them in volumes.
+ENV HOME=/home/app CLAUDE_CONFIG_DIR=/home/app/.claude CODEX_HOME=/home/app/.codex USE_BUILTIN_RIPGREP=0
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 USER app

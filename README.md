@@ -4,6 +4,7 @@
 
 **Your LinkedIn, run from one place.**
 Draft in your own voice, plan on a calendar, make carousels and visuals, approve every post, and let a cron publish it.
+Run it as a **desktop app**, **self-host** it with Docker, or **deploy** it to Vercel. Drafting can use your existing **Claude, ChatGPT or Google login**, so no API key is required.
 
 ![Next.js 14](https://img.shields.io/badge/Next.js-14-000?logo=nextdotjs&logoColor=fff)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=fff)
@@ -11,6 +12,7 @@ Draft in your own voice, plan on a calendar, make carousels and visuals, approve
 ![Claude](https://img.shields.io/badge/Powered%20by-Claude-d97757)
 ![Skills](https://img.shields.io/badge/LinkedIn%20skills-24-0a66c2)
 ![Font](https://img.shields.io/badge/Type-Geist-000)
+![Desktop](https://img.shields.io/badge/Desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-444)
 
 <img src="docs/screenshots/composer.png" alt="Composer with formatting toolbar, LinkedIn preview and AI-tell check" width="880">
 
@@ -26,7 +28,8 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 
 - **It writes like you.** Paste your real posts once; every draft, carousel and caption is matched to them.
 - **Nothing goes out unreviewed.** Drafts never publish. Only posts you explicitly approve, at the time you chose.
-- **It's Claude-native.** 24 LinkedIn skills are installed for Claude Code, and the same Claude powers the web UI.
+- **It's Claude-native.** 24 LinkedIn skills are installed for Claude Code, and the same Claude powers the app.
+- **Bring your own AI login.** Self-hosted or on the desktop, drafting runs through the `claude`, `codex` or `agy` CLI you're already signed in to. An API key also works.
 - **The repo is the database.** Posts, ideas and metrics are JSON files in git. No external database to run or pay for.
 
 ## What you can do
@@ -76,7 +79,7 @@ flowchart LR
 |---|---|
 | UI | Next.js 14 App Router, TypeScript (strict), plain CSS, [Geist](https://vercel.com/font) |
 | Storage | JSON files in `data/`: a local volume when self-hosted, the GitHub Contents API on Vercel |
-| AI | Anthropic Messages API for drafting, planning, repurposing and audits |
+| AI | One of: Anthropic API key, or your Claude / ChatGPT / Google login through the `claude`, `codex` or `agy` CLI (`lib/ai.ts`) |
 | Media | [Replicate](https://replicate.com) for image and video (Anthropic models don't generate media) |
 | Publishing | LinkedIn Posts API (`w_member_social`) from a Vercel Cron route, or the built-in scheduler when self-hosted |
 | Skills | 24 vendored LinkedIn skills in `.claude/skills` for Claude Code |
@@ -92,17 +95,25 @@ This app can post to a real account, so the defaults are strict.
 - **Safe link fetching.** Repurpose only fetches public `https` pages and rejects private, local and cloud-metadata addresses.
 - **No auto-engagement.** Comments, replies and DMs are drafted for you to post. The app never does it, because that's how accounts get restricted.
 
+## Three ways to run it
+
+| | Best for | AI engine | Publishing |
+|---|---|---|---|
+| [**Desktop app**](#desktop-app) | Just you, on your own computer | Your `claude` / `codex` / `agy` login, or an API key | Built-in scheduler, while the app runs (it sits in the tray) |
+| [**Docker**](#self-host-with-docker) | An always-on home server or VPS | Your Claude or ChatGPT login, or an API key | Built-in scheduler, every minute |
+| [**Vercel**](#deploy-on-vercel) | Zero servers | API key only (no CLI on serverless) | Vercel Cron (daily on the free plan) |
+
 ## Quick start (local)
 
 ```bash
-git clone https://github.com/sarvan-2187/cool-octocat.git
-cd cool-octocat
+git clone https://github.com/sarvan-2187/DraftRoom.git
+cd DraftRoom
 npm install
 cp .env.example .env.local     # every key is optional locally
 npm run dev                    # http://localhost:3000
 ```
 
-Locally, posts are saved to `data/posts.json`. Add `ANTHROPIC_API_KEY` to turn on drafting, carousels, pamphlets, hooks and audits.
+Locally, posts are saved to `data/posts.json`. For drafting, carousels, pamphlets, hooks and audits, either sign in to one of the AI CLIs (see [Use your own AI login](#use-your-own-ai-login)) or add `ANTHROPIC_API_KEY`.
 
 ## Deploy on Vercel
 
@@ -119,7 +130,7 @@ Locally, posts are saved to `data/posts.json`. Add `ANTHROPIC_API_KEY` to turn o
 | `APP_PASSWORD` | yes | Password for the whole UI (HTTP Basic, any username) |
 | `CRON_SECRET` | yes | Authorizes `/api/cron/publish`; Vercel sends it as a Bearer token |
 | `GITHUB_TOKEN` | Vercel | Fine-grained token, **Contents: read & write on this repo only**. Not needed when self-hosting |
-| `GITHUB_REPO` | Vercel | `owner/repo`, e.g. `sarvan-2187/cool-octocat` |
+| `GITHUB_REPO` | Vercel | `owner/repo`, e.g. `sarvan-2187/DraftRoom` |
 | `GITHUB_BRANCH` | no | Branch to save data on (default `main`) |
 | `GITHUB_DATA_PATH` | no | Path of `posts.json`; other data files sit beside it (default `data/posts.json`) |
 | `LINKEDIN_ACCESS_TOKEN` | to publish | See below. Expires in about 60 days |
@@ -128,8 +139,13 @@ Locally, posts are saved to `data/posts.json`. Add `ANTHROPIC_API_KEY` to turn o
 | `DATA_DIR` | no | Where JSON data lives when not using GitHub storage (default `./data`; `/app/data` in Docker) |
 | `DISABLE_SCHEDULER` | no | `1` turns off the built-in scheduler (self-host) |
 | `DOMAIN` | https profile | Public domain for Caddy |
-| `ANTHROPIC_API_KEY` | for AI | Drafting, carousels, pamphlets, hooks, ideas, audits |
+| `AI_PROVIDER` | no | `auto` (default), `api`, `claude`, `codex` or `agy`. The Setup tab overrides it |
+| `ANTHROPIC_API_KEY` | for AI on Vercel | The `api` engine. The only one that works on Vercel |
 | `ANTHROPIC_MODEL` | no | Default `claude-sonnet-5-5` |
+| `CLAUDE_CODE_OAUTH_TOKEN` | no | Your Claude login for Docker, from `claude setup-token` |
+| `CLAUDE_CLI_MODEL` / `CODEX_CLI_MODEL` / `AGY_CLI_MODEL` | no | Model per CLI; empty uses the CLI's own default |
+| `CLAUDE_BIN` / `CODEX_BIN` / `AGY_BIN` | no | Full path to a CLI that isn't on `PATH` |
+| `AI_CLI_TIMEOUT_MS` | no | Per-request limit for CLI engines (default 180000) |
 | `REPLICATE_API_TOKEN` | for media | Image and video generation |
 | `REPLICATE_IMAGE_MODEL` / `REPLICATE_VIDEO_MODEL` | no | Model slugs. Defaults are unverified guesses, so check Replicate's current catalogue |
 | `REPLICATE_IMAGE_INPUT` / `REPLICATE_VIDEO_INPUT` | no | JSON merged into the model input |
@@ -140,12 +156,66 @@ Locally, posts are saved to `data/posts.json`. Add `ANTHROPIC_API_KEY` to turn o
 2. Authorize with the vendored publisher: `python3 skills-vendor/publish-to-linkedin/scripts/linkedin.py auth`. Full steps are in `skills-vendor/publish-to-linkedin/docs/installation.md`.
 3. Put the token in `LINKEDIN_ACCESS_TOKEN`. When it expires (about 60 days), scheduled posts fail and the Setup tab shows it. Re-authorize and replace it.
 
+## Use your own AI login
+
+When Draftroom runs on a machine you control (desktop, Docker, or `npm start`), it can draft through an AI CLI you're already signed in to, billed to that subscription instead of an API key. Pick the engine in **Setup → AI engine** and press **Test**.
+
+| Engine | Sign in once with | Runs as |
+|---|---|---|
+| **Claude login** | `claude` (Claude Code), then sign in | `claude -p` with tools, MCP and settings turned off |
+| **ChatGPT login** | `codex login` (`--device-auth` on a server) | `codex exec --sandbox read-only --ephemeral` |
+| **Google login** | `agy` (Antigravity CLI), then sign in | `agy -p --output-format json` |
+| **API key** | `ANTHROPIC_API_KEY` | Anthropic Messages API |
+
+**Automatic** picks the API key if it's set, otherwise the first signed-in CLI, in the order Claude, Codex, Antigravity.
+
+How it's kept contained:
+- Each run starts in an empty temporary folder, so the agent has no project files to read.
+- The CLI gets a minimal environment. Your LinkedIn token, GitHub token, `APP_PASSWORD` and API keys are never passed to it. `ANTHROPIC_API_KEY` is held back on purpose, because with it set Claude Code would bill the key instead of your login.
+- At most two CLI runs at a time. A run that passes the timeout is killed along with any processes it started.
+
+Things to know before relying on it:
+- **These are agents, not plain APIs.** Each request starts a CLI process (a few seconds of overhead) and counts against your plan's usage limits, not pay-per-token.
+- **Tool lockdown differs.** Claude's tools are switched off entirely. Codex runs in its read-only sandbox. Antigravity has no "no tools" flag, so Draftroom relies on headless mode refusing tools that need approval, plus the empty folder. If you paste untrusted text (like a fetched article into Repurpose), Claude is the most locked-down choice.
+- **Personal use.** Using your own subscription for your own posts fits how these CLIs are meant to be used. Don't put a Draftroom instance that uses your login in front of other people. Check each provider's terms if you're unsure.
+- **Antigravity in Docker:** its login lives in your OS keyring, which a container can't reach. Use it from the desktop app or a plain `npm start` on your machine instead.
+
+## Desktop app
+
+Draftroom as a normal app for macOS, Windows and Linux. It runs the same server on `127.0.0.1` inside the app. Your data stays in your user folder, and it uses the AI logins already on your computer.
+
+```bash
+npm run desktop          # run it from source
+npm run desktop:dist     # build an installer for this OS into desktop/release/
+```
+
+Installers for all three systems: run the **Desktop app** workflow from the Actions tab (or push a tag like `v0.1.0`). Download the `.dmg`, `.exe` or `.AppImage` from the run's artifacts.
+
+| | |
+|---|---|
+| **Sign-in** | None. The app generates a random password each launch and signs its own requests, and the server only listens on `127.0.0.1` |
+| **Settings** | Tray menu → *Settings file*: put `LINKEDIN_ACCESS_TOKEN` and any keys in `draftroom.env` (created `chmod 600`), then *Restart server* |
+| **Data** | Tray menu → *Open data folder*. Plain JSON, the same files as the web version |
+| **Scheduling** | Closing the window keeps Draftroom in the tray, so approved posts still go out on time. Turn on *Start at login* to keep it running after reboots. A post that came due while the computer was asleep goes out within a minute of waking |
+| **PDFs** | Carousel and pamphlet *Download PDF* saves straight to a file at the exact page size |
+| **Links** | LinkedIn, Canva and other links open in your normal browser |
+
+**Low memory by design:**
+- No GPU process.
+- The server runs inside the app's main process instead of a second Node runtime.
+- Closing the window destroys it instead of hiding it.
+- Capped JavaScript heaps.
+
+Measured on the packaged Linux build: about **290 MB** with the window open and about **225 MB** in the tray (PSS, which doesn't double-count shared pages). macOS and Windows will differ a little. Set `DRAFTROOM_SERVER_PROCESS=1` to run the server as a separate process instead, which isolates it but adds about 20 MB.
+
+The builds are **unsigned**. On macOS, right-click the app and choose Open the first time. On Windows, choose More info → Run anyway. Signing needs an Apple Developer ID or a Windows code-signing certificate added to the workflow.
+
 ## Self-host with Docker
 
 Runs anywhere Docker does: a VPS, a home server, a Raspberry Pi 5. No Vercel, no GitHub token, no database.
 
 ```bash
-git clone https://github.com/sarvan-2187/cool-octocat.git && cd cool-octocat
+git clone https://github.com/sarvan-2187/DraftRoom.git && cd DraftRoom
 cp .env.example .env          # set APP_PASSWORD (required) plus any keys you want
 docker compose up -d          # http://localhost:3000
 ```
@@ -155,6 +225,7 @@ docker compose up -d          # http://localhost:3000
 | **Storage** | Posts, ideas, voice and metrics are plain JSON in the `draftroom-data` Docker volume (`/app/data`). Leave `GITHUB_TOKEN` unset |
 | **Scheduling** | A built-in scheduler checks every minute and publishes approved posts whose time has come. No cron needed, and timing is minute-accurate (Vercel's free plan is daily). Set `DISABLE_SCHEDULER=1` to turn it off |
 | **HTTPS** | The app listens on `127.0.0.1:3000` only. For a public domain, set `DOMAIN=you.example.com` in `.env` and run `docker compose --profile https up -d`: Caddy gets and renews a certificate for you. Point DNS at the host and open ports 80 and 443 first |
+| **AI login** | The image includes the `claude` and `codex` CLIs. Sign in once with `docker compose exec -it app claude` or `docker compose exec -it app codex login --device-auth`. The logins are kept in the `claude-login` and `codex-login` volumes. Or set `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token` on your own machine) in `.env`. Build with `AI_CLIS=` (empty) for a smaller, API-key-only image |
 | **Health** | `GET /api/health` (no password) for uptime monitors; the image has a built-in `HEALTHCHECK` |
 | **Updates** | `git pull && docker compose up -d --build`. Your data volume is kept |
 | **Backup** | `docker compose cp app:/app/data ./backup`. It's plain JSON, so you can also `git init` the backup folder |
@@ -197,7 +268,8 @@ app/
     studio/           carousel + pamphlet copy, image/video jobs
     voice/            samples + profile
     data/[name]/      ideas, swipe, metrics lists
-lib/                  store, linkedin, publish, unicode, humanize, csv, fetchText, replicate, claude
+lib/                  ai (engines), store, linkedin, publish, unicode, humanize, csv, fetchText, replicate
+desktop/              Electron shell: main.cjs, preload.cjs, installer config
 data/                 posts.json (+ voice / ideas / swipe / metrics once you use them)
 .claude/skills/       24 LinkedIn skills (symlinks into skills-vendor/)
 skills-vendor/        the three skill packs, untouched
@@ -205,6 +277,7 @@ middleware.ts         password gate + brute-force throttle
 instrumentation*.ts   self-hosted scheduler
 vercel.json           cron + ignoreCommand
 Dockerfile, docker-compose.yml, Caddyfile   self-hosting
+.github/workflows/desktop.yml               macOS, Windows and Linux installers
 ```
 
 ## Honest limits
@@ -215,6 +288,9 @@ Dockerfile, docker-compose.yml, Caddyfile   self-hosting
 - **Styled letters cost accessibility.** Bold/italic letters are Unicode math characters. Screen readers spell them out and search can't index them, so use them for a few words, not whole posts.
 - **The "sounds human?" score is a heuristic**, ported from the `li-human` skill. It is not a real AI detector.
 - **Canva has no public prompt-to-design API** for personal accounts. The button opens Canva's template search and copies your prompt; fully prompt-driven designs happen through Claude Code with the Canva connector.
+- **The desktop app only publishes while it's running.** It's a local app, not a server. If your laptop is off at 9:00, the post goes out when it's next on. For truly hands-off scheduling, use Docker on an always-on machine or Vercel.
+- **Desktop builds are unsigned and only the Linux build was tested.** The macOS and Windows installers come from the CI workflow and haven't been run on those systems yet.
+- **Electron has a memory floor.** About 225 MB in the tray is near the minimum for Chromium plus a Node server. Getting well below that would mean rewriting the shell around the OS webview (Tauri), which is a bigger change than this.
 - **Single-user by design.** One password, one LinkedIn profile, whole-file saves. It isn't built for teams.
 
 ## Credits

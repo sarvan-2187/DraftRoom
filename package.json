@@ -9,7 +9,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "skills:index": "node scripts/gen-skills.mjs"
+    "skills:index": "node scripts/gen-skills.mjs",
+    "desktop": "npm --prefix desktop ci && npm --prefix desktop start",
+    "desktop:dist": "npm --prefix desktop ci && npm --prefix desktop run dist"
   },
   "dependencies": {
     "geist": "^1.3.1",
