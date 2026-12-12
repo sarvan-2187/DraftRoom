@@ -27,7 +27,7 @@ async function ghRequest(cfg: Gh, name: string, method: string, body?: unknown) 
       Authorization: `Bearer ${cfg.token}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "claude-linkedin-os",
+      "User-Agent": "draftroom",
     },
     body: body ? JSON.stringify(body) : undefined,
   });

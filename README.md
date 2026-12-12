@@ -1,6 +1,6 @@
 <div align="center">
 
-# ▲ Claude LinkedIn OS
+# ▲ Draftroom
 
 **Your LinkedIn, run from one place.**
 Draft in your own voice, plan on a calendar, make carousels and visuals, approve every post, and let a cron publish it.
@@ -152,7 +152,7 @@ docker compose up -d          # http://localhost:3000
 
 | What | How it works self-hosted |
 |---|---|
-| **Storage** | Posts, ideas, voice and metrics are plain JSON in the `linkedin-data` Docker volume (`/app/data`). Leave `GITHUB_TOKEN` unset |
+| **Storage** | Posts, ideas, voice and metrics are plain JSON in the `draftroom-data` Docker volume (`/app/data`). Leave `GITHUB_TOKEN` unset |
 | **Scheduling** | A built-in scheduler checks every minute and publishes approved posts whose time has come. No cron needed, and timing is minute-accurate (Vercel's free plan is daily). Set `DISABLE_SCHEDULER=1` to turn it off |
 | **HTTPS** | The app listens on `127.0.0.1:3000` only. For a public domain, set `DOMAIN=you.example.com` in `.env` and run `docker compose --profile https up -d`: Caddy gets and renews a certificate for you. Point DNS at the host and open ports 80 and 443 first |
 | **Health** | `GET /api/health` (no password) for uptime monitors; the image has a built-in `HEALTHCHECK` |

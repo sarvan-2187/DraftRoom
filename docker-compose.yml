@@ -1,3 +1,4 @@
+name: draftroom
 # Self-host:  cp .env.example .env  (set APP_PASSWORD)  &&  docker compose up -d
 # With automatic HTTPS:  set DOMAIN in .env, then  docker compose --profile https up -d
 services:
@@ -10,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"   # local only; Caddy (profile "https") or your own proxy exposes it
     volumes:
-      - linkedin-data:/app/data  # posts, ideas, voice, metrics (plain JSON)
+      - draftroom-data:/app/data  # posts, ideas, voice, metrics (plain JSON)
 
   caddy:
     image: caddy:2
@@ -25,5 +26,5 @@ services:
       - caddy-data:/data
 
 volumes:
-  linkedin-data:
+  draftroom-data:
   caddy-data:
