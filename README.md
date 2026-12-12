@@ -75,10 +75,10 @@ flowchart LR
 | Layer | What it is |
 |---|---|
 | UI | Next.js 14 App Router, TypeScript (strict), plain CSS, [Geist](https://vercel.com/font) |
-| Storage | JSON files in `data/`, read and written through the GitHub Contents API (local file in dev) |
+| Storage | JSON files in `data/`: a local volume when self-hosted, the GitHub Contents API on Vercel |
 | AI | Anthropic Messages API for drafting, planning, repurposing and audits |
 | Media | [Replicate](https://replicate.com) for image and video (Anthropic models don't generate media) |
-| Publishing | LinkedIn Posts API (`w_member_social`) from a Vercel Cron route |
+| Publishing | LinkedIn Posts API (`w_member_social`) from a Vercel Cron route, or the built-in scheduler when self-hosted |
 | Skills | 24 vendored LinkedIn skills in `.claude/skills` for Claude Code |
 
 ## Safety model
@@ -88,7 +88,7 @@ This app can post to a real account, so the defaults are strict.
 - **Approval gate.** Only `approved` posts with a past time are published. Drafts never are.
 - **No half-written posts.** Text containing `{{placeholders}}` or `[add: …]` can't be approved or published. The cron marks it failed instead of posting it.
 - **No double posting.** A post is marked `publishing` and saved *before* the API call, so a crash can't repeat it.
-- **Fail-closed access.** In production the app returns 503 until `APP_PASSWORD` is set. The cron route needs `CRON_SECRET`.
+- **Fail-closed access.** In production the app returns 503 until `APP_PASSWORD` is set, and 10 wrong passwords from one IP in 15 minutes locks that IP out. The cron route needs `CRON_SECRET`.
 - **Safe link fetching.** Repurpose only fetches public `https` pages and rejects private, local and cloud-metadata addresses.
 - **No auto-engagement.** Comments, replies and DMs are drafted for you to post. The app never does it, because that's how accounts get restricted.
 
@@ -118,13 +118,16 @@ Locally, posts are saved to `data/posts.json`. Add `ANTHROPIC_API_KEY` to turn o
 |---|:---:|---|
 | `APP_PASSWORD` | yes | Password for the whole UI (HTTP Basic, any username) |
 | `CRON_SECRET` | yes | Authorizes `/api/cron/publish`; Vercel sends it as a Bearer token |
-| `GITHUB_TOKEN` | prod | Fine-grained token, **Contents: read & write on this repo only** |
-| `GITHUB_REPO` | prod | `owner/repo`, e.g. `sarvan-2187/cool-octocat` |
+| `GITHUB_TOKEN` | Vercel | Fine-grained token, **Contents: read & write on this repo only**. Not needed when self-hosting |
+| `GITHUB_REPO` | Vercel | `owner/repo`, e.g. `sarvan-2187/cool-octocat` |
 | `GITHUB_BRANCH` | no | Branch to save data on (default `main`) |
 | `GITHUB_DATA_PATH` | no | Path of `posts.json`; other data files sit beside it (default `data/posts.json`) |
 | `LINKEDIN_ACCESS_TOKEN` | to publish | See below. Expires in about 60 days |
 | `LINKEDIN_PERSON_URN` | no | Looked up from the token if empty |
 | `LINKEDIN_VERSION` | no | LinkedIn API version header (default `202610`) |
+| `DATA_DIR` | no | Where JSON data lives when not using GitHub storage (default `./data`; `/app/data` in Docker) |
+| `DISABLE_SCHEDULER` | no | `1` turns off the built-in scheduler (self-host) |
+| `DOMAIN` | https profile | Public domain for Caddy |
 | `ANTHROPIC_API_KEY` | for AI | Drafting, carousels, pamphlets, hooks, ideas, audits |
 | `ANTHROPIC_MODEL` | no | Default `claude-sonnet-5-5` |
 | `REPLICATE_API_TOKEN` | for media | Image and video generation |
@@ -136,6 +139,27 @@ Locally, posts are saved to `data/posts.json`. Add `ANTHROPIC_API_KEY` to turn o
 1. Create an app at [linkedin.com/developers](https://www.linkedin.com/developers/apps) with **Share on LinkedIn** (`w_member_social`) and **Sign In with LinkedIn using OpenID Connect**.
 2. Authorize with the vendored publisher: `python3 skills-vendor/publish-to-linkedin/scripts/linkedin.py auth`. Full steps are in `skills-vendor/publish-to-linkedin/docs/installation.md`.
 3. Put the token in `LINKEDIN_ACCESS_TOKEN`. When it expires (about 60 days), scheduled posts fail and the Setup tab shows it. Re-authorize and replace it.
+
+## Self-host with Docker
+
+Runs anywhere Docker does: a VPS, a home server, a Raspberry Pi 5. No Vercel, no GitHub token, no database.
+
+```bash
+git clone https://github.com/sarvan-2187/cool-octocat.git && cd cool-octocat
+cp .env.example .env          # set APP_PASSWORD (required) plus any keys you want
+docker compose up -d          # http://localhost:3000
+```
+
+| What | How it works self-hosted |
+|---|---|
+| **Storage** | Posts, ideas, voice and metrics are plain JSON in the `linkedin-data` Docker volume (`/app/data`). Leave `GITHUB_TOKEN` unset |
+| **Scheduling** | A built-in scheduler checks every minute and publishes approved posts whose time has come. No cron needed, and timing is minute-accurate (Vercel's free plan is daily). Set `DISABLE_SCHEDULER=1` to turn it off |
+| **HTTPS** | The app listens on `127.0.0.1:3000` only. For a public domain, set `DOMAIN=you.example.com` in `.env` and run `docker compose --profile https up -d`: Caddy gets and renews a certificate for you. Point DNS at the host and open ports 80 and 443 first |
+| **Health** | `GET /api/health` (no password) for uptime monitors; the image has a built-in `HEALTHCHECK` |
+| **Updates** | `git pull && docker compose up -d --build`. Your data volume is kept |
+| **Backup** | `docker compose cp app:/app/data ./backup`. It's plain JSON, so you can also `git init` the backup folder |
+
+Behind your own reverse proxy instead of Caddy? Make it set `X-Forwarded-For` itself and don't expose port 3000 directly. The password throttle (10 wrong tries per IP per 15 minutes, then 429) trusts that header. Without Docker: `npm ci && npm run build && npm start` (the scheduler runs in production mode).
 
 ## Use it with Claude Code
 
@@ -177,13 +201,15 @@ lib/                  store, linkedin, publish, unicode, humanize, csv, fetchTex
 data/                 posts.json (+ voice / ideas / swipe / metrics once you use them)
 .claude/skills/       24 LinkedIn skills (symlinks into skills-vendor/)
 skills-vendor/        the three skill packs, untouched
-middleware.ts         password gate
+middleware.ts         password gate + brute-force throttle
+instrumentation*.ts   self-hosted scheduler
 vercel.json           cron + ignoreCommand
+Dockerfile, docker-compose.yml, Caddyfile   self-hosting
 ```
 
 ## Honest limits
 
-- **Cron timing.** `vercel.json` runs the publisher **once a day at 13:00 UTC** because Vercel's free plan only allows daily crons. For near-exact timing on a paid plan, change it to `*/15 * * * *`. **Publish now** always works immediately.
+- **Cron timing on Vercel.** `vercel.json` runs the publisher **once a day at 13:00 UTC** because Vercel's free plan only allows daily crons. For near-exact timing change it to `*/15 * * * *` on a paid plan, or self-host, where the scheduler ticks every minute. **Publish now** always works immediately.
 - **No stats from LinkedIn.** Its API doesn't let apps read your post analytics, so Insights is import-based. CSV columns are matched by keyword because I couldn't verify LinkedIn's exact export headers; if an import finds nothing, make sure the header row contains "Impressions".
 - **Text posts only.** The cron publishes text. Carousels are PDFs you upload as document posts, and images and video are downloaded and attached by hand (or through Claude Code with the publisher skill).
 - **Styled letters cost accessibility.** Bold/italic letters are Unicode math characters. Screen readers spell them out and search can't index them, so use them for a few words, not whole posts.

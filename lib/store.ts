@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import type { Db } from "./types";
 
-const LOCAL_DIR = path.join(process.cwd(), "data");
+const LOCAL_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), "data");
 
 function github() {
   const token = process.env.GITHUB_TOKEN;
