@@ -11,6 +11,7 @@ import Engage from "./Engage";
 import Library from "./Library";
 import Insights from "./Insights";
 import AiEngine from "./AiEngine";
+import Logo from "./Logo";
 import { STYLES, applyStyle } from "@/lib/unicode";
 
 interface Skill { name: string; description: string; source: string }
@@ -56,7 +57,7 @@ export default function Dashboard({ skills }: { skills: Skill[] }) {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand"><i /> Draftroom</div>
+        <div className="brand"><Logo size={22} /> Draftroom</div>
         <div className="nav-h">Plan</div>
         {nav("queue", "Queue", queued || undefined)}
         {nav("calendar", "Calendar")}

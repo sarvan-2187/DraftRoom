@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Draftroom">
+  <defs>
+    <path id="d" fill-rule="evenodd" d="M286 214 H528 C724 214 812 356 812 512 C812 680 712 810 528 810 H286 Z M430 352 H514 C624 352 668 430 668 512 C668 606 618 672 514 672 H430 Z"/>
+    <clipPath id="dClip"><use href="#d"/></clipPath>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="220" fill="#1d1045"/>
+  <g transform="translate(500 540) scale(1.12) translate(-512 -512)">
+  <g transform="translate(512 512) skewX(-9) translate(-512 -512)">
+    <use href="#d" fill="#0b0716" transform="translate(26 30)"/>
+    <use href="#d" fill="#ff5c9d"/>
+    <g clip-path="url(#dClip)">
+      <path d="M240 742 L880 572 L880 880 L240 880 Z" fill="#d91e6c"/>
+      <path d="M318 258 L372 258 L372 560 L318 520 Z" fill="#ffffff"/>
+    </g>
+    <use href="#d" fill="none" stroke="#0b0716" stroke-width="44" stroke-linejoin="round"/>
+  </g>
+  </g>
+  <path transform="translate(800 230)" d="M0 -120 C12 -34 34 -12 120 0 C34 12 12 34 0 120 C-12 34 -34 12 -120 0 C-34 -12 -12 -34 0 -120 Z" fill="#fff6c2" stroke="#0b0716" stroke-width="16" stroke-linejoin="round"/>
+</svg>

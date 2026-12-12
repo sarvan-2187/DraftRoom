@@ -1,6 +1,8 @@
 <div align="center">
 
-# ▲ Draftroom
+<img src="docs/brand/logo.svg" alt="Draftroom logo: an inked, cel-shaded pink D with a sparkle" width="128">
+
+# Draftroom
 
 **Your LinkedIn, run from one place.**
 Draft in your own voice, plan on a calendar, make carousels and visuals, approve every post, and let a cron publish it.
