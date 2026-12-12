@@ -64,7 +64,8 @@
       ],
       "category": "Office",
       "icon": "build/icon.png",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "maintainer": "sarvan-2187 (https://github.com/sarvan-2187/DraftRoom)"
     },
     "publish": null,
     "afterPack": "./after-pack.cjs"
