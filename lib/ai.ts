@@ -116,6 +116,13 @@ function failure(p: Provider, r: RunResult): Error {
   return err(`${LABEL[p]} failed (exit ${r.code}): ${tail || "no output"}`, 502);
 }
 
+/** The CLIs print one JSON object, normally on the last line; accept it whole or on its last line. */
+function parseLastJson<T>(stdout: string): T | null {
+  const t = stdout.trim();
+  for (const c of [t, t.split("\n").pop() ?? ""]) { try { return JSON.parse(c) as T; } catch { /* try next */ } }
+  return null;
+}
+
 /** For CLIs without a system-prompt flag, the instructions travel inside the prompt. */
 const combined = (system: string, user: string) =>
   `<instructions>\n${system}\n</instructions>\n\n${user}\n\nAnswer directly from the text above. Do not run commands, read files or browse. Reply with the answer only.`;
@@ -147,7 +154,7 @@ async function viaClaude(system: string, user: string): Promise<string> {
     if (process.env.CLAUDE_CLI_MODEL) args.push("--model", process.env.CLAUDE_CLI_MODEL);
     const r = await run(BIN.claude(), args, { input: user, cwd: dir, env: cliEnv("claude"), timeoutMs: timeout() });
     let out: { result?: string; is_error?: boolean } | null = null;
-    try { out = JSON.parse(r.stdout.trim().split("\n").pop() || ""); } catch { /* not JSON */ }
+    out = parseLastJson(r.stdout);
     if (r.code !== 0 || !out || out.is_error) {
       throw out?.result ? failure("claude", { ...r, stderr: out.result }) : failure("claude", r);
     }
@@ -179,7 +186,7 @@ async function viaAgy(system: string, user: string): Promise<string> {
     if (process.env.AGY_CLI_MODEL) args.push("--model", process.env.AGY_CLI_MODEL);
     const r = await run(BIN.agy(), args, { cwd: dir, env: cliEnv("agy"), timeoutMs: timeout() + 10_000 });
     let out: { response?: string; status?: string; error?: string } | null = null;
-    try { out = JSON.parse(r.stdout.trim().split("\n").pop() || ""); } catch { /* not JSON */ }
+    out = parseLastJson(r.stdout);
     if (r.code !== 0 || !out || (out.status && out.status !== "SUCCESS")) {
       throw failure("agy", out?.error ? { ...r, stderr: out.error } : r);
     }

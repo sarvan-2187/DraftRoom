@@ -12,9 +12,9 @@ import Library from "./Library";
 import Insights from "./Insights";
 import AiEngine from "./AiEngine";
 import Logo from "./Logo";
+import Skills, { type Skill } from "./Skills";
 import { STYLES, applyStyle } from "@/lib/unicode";
 
-interface Skill { name: string; description: string; source: string }
 interface Health {
   password: boolean; cron: boolean; storage: string; claude: boolean; ai: string | null;
   linkedin: { ok: boolean; name?: string; error?: string }; media: boolean;
@@ -84,7 +84,7 @@ export default function Dashboard({ skills }: { skills: Skill[] }) {
         {view === "voice" && <Voice say={say} />}
         {view === "compose" && <Composer key={`${editing?.id ?? "new"}-${seedN}`} post={editing} seed={seed} say={say}
           done={() => { setEditing(null); setSeed({}); setView("queue"); load(); }} />}
-        {view === "skills" && <Skills skills={skills} />}
+        {view === "skills" && <Skills skills={skills} openComposer={openComposer} say={say} />}
         {view === "setup" && <Setup />}
       </main>
       {toast && <div className="toast" role="status">{toast}</div>}
@@ -265,22 +265,6 @@ function AiCheck({ text, onClean }: { text: string; onClean: () => void }) {
   );
 }
 
-function Skills({ skills }: { skills: Skill[] }) {
-  const [q, setQ] = useState("");
-  const shown = skills.filter((s) => (s.name + s.description).toLowerCase().includes(q.toLowerCase()));
-  return (<>
-    <h1>Skills</h1>
-    <p className="lede">{skills.length} LinkedIn skills installed in <code>.claude/skills</code>. In Claude Code, run any of them by name.</p>
-    <div className="field"><label htmlFor="q">Search</label><input id="q" className="input" style={{ maxWidth: 360 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="post, comment, profile…" /></div>
-    <div className="skills">{shown.map((s) => (
-      <div key={s.name} className="card skill">
-        <h3>/{s.name}</h3><p>{s.description}</p>
-        <div className="meta"><span className="badge draft">{s.source}</span>
-          <button className="btn" onClick={() => navigator.clipboard?.writeText(`/${s.name}`)}>Copy</button></div>
-      </div>
-    ))}</div>
-  </>);
-}
 
 function Setup() {
   const [h, setH] = useState<Health | null>(null);

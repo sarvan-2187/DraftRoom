@@ -43,6 +43,7 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 | **Create** | Carousels (PDF for document posts), images, video, and pamphlets, each with an **Open in Canva** button |
 | **Repurpose** | Turn an article link or pasted transcript into a post plus a 7-slide carousel |
 | **Engage** | Draft three comment options for a post you paste in. You post them yourself |
+| **Skills** | Run 22 of the 24 bundled LinkedIn skills right in the app: profile rewrites, DM notes, comment replies, hook breakdowns, a story-bank interview and more. Paste your text, follow up, copy the result or open it in Compose |
 | **Learn** | Import LinkedIn's analytics export, see impressions, engagement rate and best weekday, then get a Claude post-mortem |
 | **Publish** | Approve, then a Vercel cron publishes through LinkedIn's official Posts API. Or hit **Publish now** |
 
@@ -255,7 +256,12 @@ Open the repo in Claude Code. `CLAUDE.md` tells Claude the rules: draft, humaniz
 | **`linkedin-skills`** by Sergey Bulaev | `linkedin-post-writer` `linkedin-humanizer` `linkedin-content-planner` `linkedin-interviewer` `linkedin-repurposer` `linkedin-hook-extractor` `linkedin-comment-drafter` `linkedin-reply-handler` `linkedin-thread-monitor` `linkedin-engager-analytics` `linkedin-profile-optimizer` `linkedin-employee-advocacy` |
 | **Publisher** by Aitor | `publish-to-linkedin` (official LinkedIn API, Python standard library only) |
 
-They're vendored unmodified in `skills-vendor/` under their own MIT licences. Some `linkedin-skills` features call Publora or Apify and need those keys; the web app doesn't.
+They're vendored unmodified in `skills-vendor/` under their own MIT licences.
+
+**Running them in the app (Skills tab).**
+- 22 skills have a **Run** button. Draftroom sends the skill's own instructions, plus its reference files up to about 40 KB, to your AI engine together with your voice notes, and you can follow up in the same thread.
+- The engine gets no tools. Steps that fetch a URL, call Apify or Publora, run a script or post to LinkedIn are skipped. You paste the text instead, and you post the result yourself.
+- `linkedin-thread-monitor` (needs live LinkedIn data) and `publish-to-linkedin` (the Queue already publishes) are marked **Claude Code only**.
 </details>
 
 ## Project layout
@@ -293,6 +299,7 @@ Dockerfile, docker-compose.yml, Caddyfile   self-hosting
 - **The desktop app only publishes while it's running.** It's a local app, not a server. If your laptop is off at 9:00, the post goes out when it's next on. For truly hands-off scheduling, use Docker on an always-on machine or Vercel.
 - **Desktop builds are unsigned and only the Linux build was tested.** The macOS and Windows installers come from the CI workflow and haven't been run on those systems yet.
 - **Electron has a memory floor.** About 225 MB in the tray is near the minimum for Chromium plus a Node server. Getting well below that would mean rewriting the shell around the OS webview (Tauri), which is a bigger change than this.
+- **In-app skills are the text half of each skill.** Where a skill would fetch a post, scrape engagers or run its checker script, the app works from what you paste instead. In Claude Code, with keys set, those steps run for real.
 - **Single-user by design.** One password, one LinkedIn profile, whole-file saves. It isn't built for teams.
 
 ## Credits

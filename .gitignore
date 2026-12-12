@@ -8,3 +8,4 @@ next-env.d.ts
 desktop/node_modules
 desktop/server
 desktop/release
+lib/skill-prompts.generated.json
