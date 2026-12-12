@@ -55,7 +55,7 @@ export default function Dashboard({ skills }: { skills: Skill[] }) {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand"><i /> Claude LinkedIn OS</div>
+        <div className="brand"><i /> Draftroom</div>
         <div className="nav-h">Plan</div>
         {nav("queue", "Queue", queued || undefined)}
         {nav("calendar", "Calendar")}

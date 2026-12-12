@@ -4,7 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Claude LinkedIn OS",
+  title: "Draftroom",
   description: "Draft with Claude, schedule, approve, and publish LinkedIn posts.",
   robots: { index: false, follow: false },
 };

@@ -1,4 +1,4 @@
-# Claude LinkedIn OS
+# Draftroom
 
 Home for every LinkedIn post: drafts, the schedule, and what was published.
 

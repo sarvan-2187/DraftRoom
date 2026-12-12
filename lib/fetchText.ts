@@ -20,7 +20,7 @@ export async function fetchPageText(raw: string, maxChars = 12000): Promise<stri
   let url = new URL(raw);
   for (let hop = 0; hop < 4; hop++) {
     await assertPublic(url);
-    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; ClaudeLinkedInOS)", Accept: "text/html,text/plain" } });
+    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Draftroom)", Accept: "text/html,text/plain" } });
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { url = new URL(res.headers.get("location")!, url); continue; }
     if (!res.ok) throw new Error(`The page returned ${res.status}. Paste the text instead.`);
     const type = res.headers.get("content-type") ?? "";

@@ -1,5 +1,5 @@
 {
-  "name": "claude-linkedin-os",
+  "name": "draftroom",
   "version": "0.1.0",
   "private": true,
   "description": "Schedule LinkedIn posts, draft them with Claude, and publish them on a cron.",
