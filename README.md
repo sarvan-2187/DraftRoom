@@ -40,7 +40,7 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 |---|---|
 | **Write** | Draft from a raw idea, get 3 alternative hooks, format with bold/italic/serif/mono letters, check how "AI" it sounds, preview as it will look in the feed |
 | **Plan** | Month calendar with drag-to-reschedule, weekly planner from your content pillars, an idea bank, and an "interview me" flow so you always have something true to say |
-| **Create** | Carousels (PDF for document posts), images, video, and pamphlets, each with an **Open in Canva** button |
+| **Create** | Carousels in a drag-and-drop editor (9 templates, your own background photos, text, shapes and images, undo, autosave) that export to PDF for document posts; images, video and pamphlets, each with an **Open in Canva** button |
 | **Repurpose** | Turn an article link or pasted transcript into a post plus a 7-slide carousel |
 | **Engage** | Draft three comment options for a post you paste in. You post them yourself |
 | **Skills** | Run 22 of the 24 bundled LinkedIn skills right in the app: profile rewrites, DM notes, comment replies, hook breakdowns, a story-bank interview and more. Paste your text, follow up, copy the result or open it in Compose |
@@ -53,7 +53,7 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 <td width="50%"><img src="docs/screenshots/queue.png" alt="Queue"><br><sub><b>Queue.</b> The next post to go out up top, then drafts, approved, published and failed.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/carousel.png" alt="Carousel studio"><br><sub><b>Studio.</b> Claude writes the slides; edit any of them; download a 1080×1350 PDF.</sub></td>
+<td width="50%"><img src="docs/screenshots/carousel.png" alt="Carousel studio"><br><sub><b>Studio.</b> Claude writes the slides; drag, resize and restyle anything on them; download a 1080×1350 PDF.</sub></td>
 <td width="50%"><img src="docs/screenshots/insights.png" alt="Insights"><br><sub><b>Insights.</b> Bring your LinkedIn analytics export, see what works.</sub></td>
 </tr>
 <tr>

@@ -1,18 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, CanvaButton, useMedia } from "./shared";
+import CarouselEditor, { SlideCanvas } from "./CarouselEditor";
+import { type Deck, TEMPLATES, buildDeck, renumber, restyle } from "./carousel-model";
 
 type Tab = "repurpose" | "carousel" | "image" | "pamphlet" | "video";
 interface Slide { title: string; body: string }
 interface Pamphlet { title: string; tagline: string; panels: { heading: string; body: string; bullets?: string[] }[]; cta: string; imagePrompt: string }
-
-const THEMES = {
-  ink: { bg: "#0a0a0a", fg: "#ededed", accent: "#3b8eea", mute: "#a1a1aa" },
-  paper: { bg: "#fafafa", fg: "#0a0a0a", accent: "#0a66c2", mute: "#5b5b66" },
-  blue: { bg: "#0a66c2", fg: "#ffffff", accent: "#ffffff", mute: "#d6e6f7" },
-} as const;
-type Theme = keyof typeof THEMES;
 
 export default function Studio({ say, onCompose }: { say: (m: string) => void; onCompose: (t: string) => void }) {
   const [tab, setTab] = useState<Tab>("carousel");
@@ -58,37 +53,56 @@ function usePrint(pageCss: string, fileName = "draftroom.pdf") {
   return { printing, print: () => setPrinting(true) };
 }
 
-function SlideView({ s, i, n, theme, handle }: { s: Slide; i: number; n: number; theme: Theme; handle: string }) {
-  const t = THEMES[theme]; const cover = i === 0; const last = i === n - 1;
-  return (
-    <div className="slide" style={{ background: t.bg, color: t.fg }}>
-      <div className="slide-top" style={{ color: t.mute }}><span>{handle}</span><span>{i + 1} / {n}</span></div>
-      <div className="slide-mid" style={{ justifyContent: cover || last ? "center" : "flex-start" }}>
-        <div className="slide-bar" style={{ background: t.accent }} />
-        <h2 style={{ fontSize: cover ? 118 : 84 }}>{s.title}</h2>
-        <p style={{ color: cover ? t.mute : t.fg, fontSize: cover ? 48 : 46 }}>{s.body}</p>
-      </div>
-      <div className="slide-foot" style={{ color: t.mute }}>{last ? "" : cover ? "Swipe →" : ""}</div>
-    </div>
-  );
+const SAVE_KEY = "draftroom.carousel.v2";
+interface Saved { deck: Deck; caption: string; brief: string }
+function loadSaved(): Saved | null {
+  try { const v = localStorage.getItem(SAVE_KEY); return v ? (JSON.parse(v) as Saved) : null; } catch { return null; }
 }
 
 function Carousel({ seed, say, onCompose }: { seed: { slides: Slide[]; caption: string } | null; say: (m: string) => void; onCompose: (t: string) => void }) {
-  const [brief, setBrief] = useState(""); const [count, setCount] = useState(8);
-  const [theme, setTheme] = useState<Theme>("ink"); const [handle, setHandle] = useState("");
-  const [slides, setSlides] = useState<Slide[]>(seed?.slides ?? []); const [caption, setCaption] = useState(seed?.caption ?? "");
+  const [saved] = useState(() => (seed ? null : loadSaved()));
+  const [brief, setBrief] = useState(saved?.brief ?? ""); const [count, setCount] = useState(8);
+  const [tpl, setTpl] = useState(saved?.deck.template ?? "ink");
+  const [caption, setCaption] = useState(seed?.caption ?? saved?.caption ?? "");
+  const [deck, setDeckState] = useState<Deck | null>(seed ? buildDeck(tpl, seed.slides, "") : saved?.deck ?? null);
   const [busy, setBusy] = useState(false);
   const { printing, print } = usePrint("size: 1080px 1350px;", "carousel.pdf");
+
+  // Undo history: `base` is the last committed deck; drags and sliders update live without committing.
+  const hist = useRef<{ past: Deck[]; future: Deck[]; base: Deck | null }>({ past: [], future: [], base: deck });
+  const setDeck = useCallback((d: Deck, commit = true) => {
+    const h = hist.current;
+    if (commit && h.base && h.base !== d) { h.past = [...h.past.slice(-59), h.base]; h.future = []; }
+    if (commit) h.base = d;
+    setDeckState(d);
+  }, []);
+  const undo = useCallback(() => { const h = hist.current; const p = h.past.pop(); if (!p) return; if (h.base) h.future.push(h.base); h.base = p; setDeckState(p); }, []);
+  const redo = useCallback(() => { const h = hist.current; const f = h.future.pop(); if (!f) return; if (h.base) h.past.push(h.base); h.base = f; setDeckState(f); }, []);
+
+  // Autosave in this browser (or the desktop app) so a refresh doesn't lose a deck.
+  const warned = useRef(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { if (deck) localStorage.setItem(SAVE_KEY, JSON.stringify({ deck, caption, brief })); }
+      catch { if (!warned.current) { warned.current = true; say("This carousel is too big to autosave (large images). Download the PDF before closing."); } }
+    }, 600);
+    return () => clearTimeout(t);
+  }, [deck, caption, brief, say]);
 
   async function generate() {
     setBusy(true);
     try {
       const r = await api<{ slides: Slide[]; caption: string }>("/api/studio/copy", { method: "POST", body: JSON.stringify({ type: "carousel", brief, slides: count }) });
-      setSlides(r.slides); setCaption(r.caption ?? "");
+      setDeck(buildDeck(tpl, r.slides, deck?.handle ?? "")); setCaption(r.caption ?? "");
     } catch (e) { say((e as Error).message); }
     setBusy(false);
   }
-  const edit = (i: number, k: keyof Slide, v: string) => setSlides((s) => s.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const blank = () => setDeck(buildDeck(tpl, [
+    { title: "Your hook goes here", body: "One line that makes them swipe." },
+    { title: "First point", body: "Say one thing per slide." },
+    { title: "Second point", body: "Concrete beats clever." },
+    { title: "What to do next", body: "Follow for more, or tell me in the comments." },
+  ], deck?.handle ?? ""));
 
   return (<>
     <div className="studio-grid">
@@ -98,36 +112,39 @@ function Carousel({ seed, say, onCompose }: { seed: { slides: Slide[]; caption: 
         <div className="row" style={{ marginBottom: 14 }}>
           <div className="field" style={{ margin: 0 }}><label htmlFor="cn">Slides</label>
             <input id="cn" type="number" min={5} max={12} className="input" style={{ width: 80 }} value={count} onChange={(e) => setCount(+e.target.value)} /></div>
-          <div className="field" style={{ margin: 0 }}><label htmlFor="ct">Theme</label>
-            <select id="ct" className="input" value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
-              <option value="ink">Ink</option><option value="paper">Paper</option><option value="blue">Blue</option></select></div>
+          <div className="field" style={{ margin: 0 }}><label htmlFor="ct">Template</label>
+            <select id="ct" className="input" value={deck?.template ?? tpl} onChange={(e) => { setTpl(e.target.value); if (deck) setDeck(restyle(deck, e.target.value)); }}>
+              {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
           <div className="field" style={{ margin: 0, flex: 1 }}><label htmlFor="ch">Name / handle on slides</label>
-            <input id="ch" className="input" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@yourname" /></div>
+            <input id="ch" className="input" value={deck?.handle ?? ""} disabled={!deck} onChange={(e) => deck && setDeck(renumber({ ...deck, handle: e.target.value }), false)} onBlur={() => deck && setDeck(deck)} placeholder="@yourname" /></div>
         </div>
         <div className="row">
-          <button className="btn primary" disabled={busy || !brief.trim()} onClick={generate}>{busy ? "Writing slides…" : "Generate carousel"}</button>
+          <button className="btn primary" disabled={busy || !brief.trim()} onClick={generate}>{busy ? "Writing slides…" : deck ? "Rewrite slides" : "Generate carousel"}</button>
+          {!deck && <button className="btn" onClick={blank}>Start blank</button>}
           <CanvaButton say={say} query="linkedin carousel" prompt={`LinkedIn carousel, 1080x1350, ${count} slides. ${brief}`} />
         </div>
       </div>
       <div className="card"><b>How it ships.</b><p className="lede" style={{ margin: "6px 0 0" }}>Download the PDF and upload it as a LinkedIn <i>document</i> post. The cron and API don&apos;t publish documents, so attach it when you post manually or from Claude Code.</p></div>
     </div>
 
-    {slides.length > 0 && (<>
+    {deck && (<div onKeyDown={(e) => {
+      const tg = e.target as HTMLElement;
+      if (tg.closest("input, textarea, select, [contenteditable]")) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    }}>
       <div className="row" style={{ margin: "24px 0 12px" }}>
         <button className="btn primary" onClick={print}>Download PDF</button>
+        <button className="btn" onClick={undo} disabled={!hist.current.past.length}>Undo</button>
+        <button className="btn" onClick={redo} disabled={!hist.current.future.length}>Redo</button>
         <button className="btn" onClick={() => { navigator.clipboard?.writeText(caption); say("Caption copied"); }}>Copy caption</button>
         <button className="btn" onClick={() => onCompose(caption)}>Use caption as a post</button>
+        <button className="btn danger" onClick={() => { if (confirm("Clear this carousel? This can't be undone.")) { setDeck(null as unknown as Deck); try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode */ } } }}>Clear</button>
       </div>
-      <div className="field"><label htmlFor="cap">Post caption</label><textarea id="cap" style={{ minHeight: 90 }} value={caption} onChange={(e) => setCaption(e.target.value)} /></div>
-      <div className="slides">{slides.map((s, i) => (
-        <div key={i} className="slide-edit">
-          <div className="slide-thumb"><div className="slide-scale"><SlideView s={s} i={i} n={slides.length} theme={theme} handle={handle} /></div></div>
-          <input className="input" aria-label={`Slide ${i + 1} title`} value={s.title} onChange={(e) => edit(i, "title", e.target.value)} />
-          <textarea aria-label={`Slide ${i + 1} body`} style={{ minHeight: 64 }} value={s.body} onChange={(e) => edit(i, "body", e.target.value)} />
-        </div>))}
-      </div>
-    </>)}
-    {printing && createPortal(<div className="print-root">{slides.map((s, i) => <SlideView key={i} s={s} i={i} n={slides.length} theme={theme} handle={handle} />)}</div>, document.body)}
+      <CarouselEditor deck={deck} setDeck={setDeck} say={say} />
+      <div className="field" style={{ marginTop: 20 }}><label htmlFor="cap">Post caption</label><textarea id="cap" style={{ minHeight: 90 }} value={caption} onChange={(e) => setCaption(e.target.value)} /></div>
+    </div>)}
+    {printing && deck && createPortal(<div className="print-root">{deck.slides.map((s) => <div key={s.id} className="cv-print"><SlideCanvas s={s} /></div>)}</div>, document.body)}
   </>);
 }
 
