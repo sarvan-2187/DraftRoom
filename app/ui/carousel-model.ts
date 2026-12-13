@@ -8,11 +8,15 @@ export const W = 1080, H = 1350, M = 90;
 export type Font = "sans" | "serif" | "display" | "mono";
 export type Role = "title" | "body" | "handle" | "page" | "hint" | "deco" | "free";
 export interface El {
-  id: string; kind: "text" | "shape" | "image"; role: Role;
+  id: string; kind: "text" | "shape" | "image" | "graphic"; role: Role;
   x: number; y: number; w: number; h: number;
   text?: string; font?: Font; size?: number; weight?: number; color?: string;
   align?: "left" | "center" | "right"; lh?: number; caps?: boolean; italic?: boolean;
   fill?: string; radius?: number; opacity?: number; src?: string; border?: string;
+  /** Rotation in degrees, around the layer's centre. */
+  rot?: number;
+  /** Graphic layers: which graphic, second colour, stroke width, amount (0-100), mirrored. */
+  g?: string; fill2?: string; sw?: number; v?: number; flip?: boolean;
 }
 export interface Bg { color: string; image?: string; overlay?: number }
 export interface SlideDoc { id: string; bg: Bg; els: El[] }
@@ -38,6 +42,9 @@ const text = (role: Role, t: string, x: number, y: number, w: number, o: Partial
   ({ id: rid(), kind: "text", role, text: t, x, y, w, h: 0, font: "sans", size: 46, weight: 400, color: "#000", align: "left", lh: 1.2, ...o });
 const shape = (x: number, y: number, w: number, h: number, fill: string, o: Partial<El> = {}): El =>
   ({ id: rid(), kind: "shape", role: "deco", x, y, w, h, fill, radius: 0, ...o });
+
+const gfx = (g: string, x: number, y: number, w: number, h: number, fill: string, o: Partial<El> = {}): El =>
+  ({ id: rid(), kind: "graphic", role: "deco", g, x, y, w, h, fill, ...o });
 
 /** Handle and page number in the corners; every template shares the same chrome positions. */
 function chrome(handle: string, i: number, n: number, color: string, font: Font = "mono"): El[] {
@@ -137,6 +144,31 @@ export const TEMPLATES: Tpl[] = [
       text("title", c.title, M + 40, k === "mid" ? 330 : 440, W - 2 * M - 80, { size: k === "cover" ? 96 : 74, weight: 700, color: "#2a1f57", lh: 1.04 }),
       text("body", c.body, M + 40, k === "mid" ? 640 : 820, W - 2 * M - 80, { size: 42, color: "#3d3466", lh: 1.34 }),
       ...swipe(k, "#2a1f57", H - 120, "center"),
+    ],
+  },
+  {
+    id: "sketch", name: "Sketch", note: "Warm paper with hand-drawn marks", swatch: ["#fbf7ef", "#1d1a22", "#ff5a36"],
+    bg: () => ({ color: "#fbf7ef" }),
+    layout: (c, k, i, n, h) => [
+      ...chrome(h, i, n, "#7a7280"),
+      ...(k === "mid" ? [gfx("sparkle", M, 230, 70, 70, "#ff5a36")] : k === "last" ? [gfx("check-circle", M, 260, 150, 150, "#ff5a36", { fill2: "#fbf7ef" })] : []),
+      text("title", c.title, M, k === "cover" ? 360 : k === "mid" ? 330 : 470, W - 2 * M, { size: k === "cover" ? 112 : 84, weight: 800, color: "#1d1a22", lh: 1.02 }),
+      gfx("squiggle", M, k === "cover" ? 720 : k === "mid" ? 560 : 680, 260, 44, "#ff5a36", { sw: 9 }),
+      text("body", c.body, M, k === "cover" ? 810 : k === "mid" ? 640 : 770, W - 2 * M, { size: 44, color: "#3b3540", lh: 1.34 }),
+      ...(k === "cover" ? [gfx("arrow-loop", W - M - 560, H - 250, 330, 170, "#1d1a22", { sw: 8 }), text("hint", "Swipe", W - M - 200, H - 180, 200, { size: 38, weight: 700, color: "#1d1a22", align: "right" })] : []),
+    ],
+  },
+  {
+    id: "pop", name: "Pop", note: "Electric blue with sparkles", swatch: ["#3b2bff", "#ffffff", "#ffd60a"],
+    bg: () => ({ color: "#3b2bff" }),
+    layout: (c, k, i, n, h) => [
+      ...(k === "mid" ? [gfx("dot-grid", W - 330, H - 330, 300, 300, "#ffd60a", { opacity: 0.3 })] : []),
+      ...(k === "last" ? [gfx("confetti", M, 150, W - 2 * M, 280, "#ffd60a", { fill2: "#ff7ac3" })] : []),
+      ...chrome(h, i, n, "#c4bfff"),
+      ...(k === "cover" ? [gfx("sparkle", W - M - 170, 170, 170, 170, "#ffd60a"), gfx("sparkle", W - M - 250, 340, 70, 70, "#ff7ac3")] : []),
+      text("title", c.title, M, k === "cover" ? 430 : k === "mid" ? 260 : 500, W - 2 * M, { size: k === "cover" ? 120 : 86, weight: 800, color: "#ffffff", lh: 0.98 }),
+      text("body", c.body, M, k === "cover" ? 900 : k === "mid" ? 620 : 820, W - 2 * M - 60, { size: 44, color: "#e2dfff", lh: 1.3 }),
+      ...(k === "cover" ? [gfx("chevrons", W - M - 200, H - 170, 200, 80, "#ffd60a")] : []),
     ],
   },
   {

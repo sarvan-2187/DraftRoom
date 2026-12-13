@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Deck, type El, type Font, type SlideDoc, FONT, H, M, TEMPLATES, W, buildSlide, renumber, restyle, rid, tplById } from "./carousel-model";
+import { type GCat, GCATS, GRAPHICS, GraphicSvg, gById } from "./carousel-graphics";
 
 /** One slide, drawn at 1080x1350. The editor, thumbnails and the PDF all use this. */
 export function SlideCanvas({ s, sel, editing, onDown, onEdit, onText }: {
@@ -15,6 +16,7 @@ export function SlideCanvas({ s, sel, editing, onDown, onEdit, onText }: {
       {s.els.map((el) => {
         const style: React.CSSProperties = {
           left: el.x, top: el.y, width: el.w || undefined, opacity: el.opacity ?? 1,
+          transform: el.rot ? `rotate(${el.rot}deg)` : undefined,
           ...(el.kind === "text" ? {
             fontFamily: FONT[el.font ?? "sans"], fontSize: el.size, fontWeight: el.weight, color: el.color, textAlign: el.align,
             lineHeight: el.lh, textTransform: el.caps ? "uppercase" : undefined, fontStyle: el.italic ? "italic" : undefined,
@@ -25,14 +27,15 @@ export function SlideCanvas({ s, sel, editing, onDown, onEdit, onText }: {
         return (
           <div key={el.id} className={`cv-el cv-${el.kind}${sel === el.id ? " on" : ""}${interactive ? " live" : ""}`} style={style}
             tabIndex={interactive ? 0 : undefined} role={interactive ? "button" : undefined}
-            aria-label={interactive ? `${el.kind === "text" ? `Text: ${(el.text ?? "").slice(0, 40)}` : el.kind}` : undefined}
+            aria-label={interactive ? (el.kind === "text" ? `Text: ${(el.text ?? "").slice(0, 40)}` : el.kind === "graphic" ? gById(el.g)?.name ?? "Graphic" : el.kind) : undefined}
             onPointerDown={interactive && !isEditing ? (e) => onDown!(e, el, "move") : undefined}
             onDoubleClick={interactive && el.kind === "text" ? () => onEdit?.(el.id) : undefined}>
             {el.kind === "text" && (isEditing
               ? <EditableText value={el.text ?? ""} onDone={(t) => onText?.(el.id, t)} />
               : (el.text || (interactive ? <span className="cv-ph">Double-click to type</span> : null)))}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {el.kind === "image" && el.src && <img src={el.src} alt="" draggable={false} style={{ borderRadius: el.radius }} />}
+            {el.kind === "image" && el.src && <img src={el.src} alt="" draggable={false} style={{ borderRadius: el.radius, transform: el.flip ? "scaleX(-1)" : undefined }} />}
+            {el.kind === "graphic" && el.g && <GraphicSvg g={el.g} w={el.w} h={el.h} a={el.fill ?? "#000"} b={el.fill2 ?? "#0003"} sw={el.sw} v={el.v} flip={el.flip} />}
             {interactive && sel === el.id && !isEditing && <span className="cv-handle" onPointerDown={(e) => { e.stopPropagation(); onDown!(e, el, "resize"); }} />}
           </div>
         );
@@ -86,6 +89,8 @@ export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; set
   const [editing, setEditing] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ v?: number; h?: number }>({});
   const [scale, setScale] = useState(0.4);
+  const [lib, setLib] = useState(false);
+  const [cat, setCat] = useState<GCat>("Arrows");
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const live = useRef(deck); live.current = deck;
@@ -188,6 +193,15 @@ export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; set
     }
     patchSlide((s) => ({ ...s, els: [...s.els, n] })); setSel(n.id);
   };
+  const addGraphic = (id: string) => {
+    const g = gById(id); if (!g) return;
+    const t = tplById(deck.template);
+    const a = t.swatch[2].toLowerCase() === slide.bg.color.toLowerCase() ? t.swatch[1] : t.swatch[2];
+    const b = g.b === "on" ? slide.bg.color : g.b === "track" ? `${a}40` : t.swatch[1];
+    const [w, h] = g.size;
+    const n: El = { id: rid(), kind: "graphic", role: "free", g: id, x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h, fill: a, fill2: b, sw: g.sw, v: g.value ? 70 : undefined, opacity: g.opacity };
+    patchSlide((s) => ({ ...s, els: [...s.els, n] })); setSel(n.id);
+  };
   const setBgImage = async () => {
     const f = await pickImage(); if (!f) return;
     try { const src = await toDataUrl(f); patchSlide((s) => ({ ...s, bg: { ...s.bg, image: src, overlay: s.bg.overlay ?? 0.35 } })); }
@@ -234,12 +248,32 @@ export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; set
             <button type="button" className="btn" onClick={() => add("text")}>Text</button>
             <button type="button" className="btn" onClick={() => add("shape")}>Shape</button>
             <button type="button" className="btn" onClick={() => add("image")}>Image</button>
+            <button type="button" className={`btn${lib ? " on" : ""}`} aria-expanded={lib} aria-controls="cv-lib" onClick={() => setLib(!lib)}>Graphics</button>
             <span className="cv-sep" />
+            <span className="cv-lbl">Slide</span>
             <button type="button" className="btn" onClick={() => moveSlide(-1)} disabled={idx === 0} aria-label="Move slide earlier">↑</button>
             <button type="button" className="btn" onClick={() => moveSlide(1)} disabled={idx === deck.slides.length - 1} aria-label="Move slide later">↓</button>
-            <button type="button" className="btn" onClick={dupSlide}>Duplicate slide</button>
-            <button type="button" className="btn danger" onClick={delSlide} disabled={deck.slides.length < 2}>Delete slide</button>
+            <button type="button" className="btn" onClick={dupSlide} aria-label="Duplicate slide">Duplicate</button>
+            <button type="button" className="btn danger" onClick={delSlide} disabled={deck.slides.length < 2} aria-label="Delete slide">Delete</button>
           </div>
+          {lib && <div id="cv-lib" className="cv-lib">
+            <div className="seg cv-cats" role="tablist" aria-label="Graphic type">
+              {GCATS.map((c) => <button key={c} type="button" role="tab" aria-selected={cat === c} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
+            </div>
+            <div className="cv-gfx">
+              {GRAPHICS.filter((g) => g.cat === cat).map((g) => {
+                const k = 64 / Math.max(g.size[0], g.size[1]);
+                return <button key={g.id} type="button" className="cv-g" title={g.name} aria-label={`Add ${g.name}`} onClick={() => addGraphic(g.id)}>
+                  <span style={{ width: g.size[0] * k, height: g.size[1] * k }}>
+                    <span style={{ transform: `scale(${k})`, transformOrigin: "top left", display: "block", width: g.size[0], height: g.size[1], opacity: g.opacity }}>
+                      <GraphicSvg g={g.id} w={g.size[0]} h={g.size[1]} a="var(--text)" b={g.b === "on" ? "var(--surface)" : "color-mix(in oklch, var(--text) 22%, transparent)"} />
+                    </span>
+                  </span>
+                  <small>{g.name}</small>
+                </button>;
+              })}
+            </div>
+          </div>}
           <div ref={stage} className="cv-stage"
             onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("cv-slide") || (e.target as HTMLElement).classList.contains("cv-bg")) { setSel(null); setEditing(null); } }}>
             <div className="cv-frame" style={{ width: W * scale, height: H * scale }}>
@@ -285,7 +319,7 @@ function ElPanel({ el, set, remove, dup, layer, replace }: { el: El; set: (p: Pa
   const live = (p: Partial<El>) => set(p, false);
   const commit = () => set({}, true);
   return (<>
-    <h3>{el.kind === "text" ? "Text" : el.kind === "shape" ? "Shape" : "Image"}</h3>
+    <h3>{el.kind === "text" ? "Text" : el.kind === "shape" ? "Shape" : el.kind === "graphic" ? gById(el.g)?.name ?? "Graphic" : "Image"}</h3>
     {el.kind === "text" && <>
       <textarea aria-label="Text" rows={3} value={el.text ?? ""} onChange={(e) => live({ text: e.target.value })} onBlur={commit} style={{ minHeight: 70 }} />
       <Row label="Font"><select className="input" value={el.font} onChange={(e) => set({ font: e.target.value as Font })}>
@@ -306,8 +340,17 @@ function ElPanel({ el, set, remove, dup, layer, replace }: { el: El; set: (p: Pa
     {el.kind === "shape" && <>
       <Row label="Fill"><input type="color" value={(el.fill ?? "#000000").slice(0, 7)} onChange={(e) => live({ fill: e.target.value })} onBlur={commit} /></Row>
     </>}
+    {el.kind === "graphic" && (() => { const g = gById(el.g); return <>
+      <Row label="Colour"><input type="color" value={(el.fill ?? "#000000").slice(0, 7)} onChange={(e) => live({ fill: e.target.value })} onBlur={commit} /></Row>
+      {g?.b && <Row label={g.b === "on" ? "Inner colour" : g.b === "track" ? "Track colour" : "Second colour"}>
+        <input type="color" value={(el.fill2 ?? "#cccccc").slice(0, 7)} onChange={(e) => live({ fill2: g.b === "track" ? `${e.target.value}40` : e.target.value })} onBlur={commit} /></Row>}
+      {g?.sw !== undefined && <Row label={`Stroke ${el.sw ?? g.sw}`}><input type="range" min={2} max={60} value={el.sw ?? g.sw} onChange={(e) => live({ sw: +e.target.value })} onPointerUp={commit} onKeyUp={commit} /></Row>}
+      {g?.value && <Row label={`Amount ${el.v ?? 70}%`}><input type="range" min={0} max={100} value={el.v ?? 70} onChange={(e) => live({ v: +e.target.value })} onPointerUp={commit} onKeyUp={commit} /></Row>}
+    </>; })()}
     {el.kind === "image" && <button type="button" className="btn" onClick={replace} style={{ marginBottom: 8 }}>Replace image</button>}
-    {el.kind !== "text" && <Row label={`Corners ${el.radius ?? 0}`}><input type="range" min={0} max={300} value={el.radius ?? 0} onChange={(e) => live({ radius: +e.target.value })} onPointerUp={commit} onKeyUp={commit} /></Row>}
+    {(el.kind === "image" || el.kind === "graphic") && <button type="button" className="btn" aria-pressed={!!el.flip} onClick={() => set({ flip: !el.flip })} style={{ marginBottom: 8, marginLeft: el.kind === "image" ? 6 : 0 }}>Flip</button>}
+    <Row label={`Rotate ${el.rot ?? 0}°`}><input type="range" min={-180} max={180} value={el.rot ?? 0} onChange={(e) => live({ rot: +e.target.value })} onPointerUp={commit} onKeyUp={commit} onDoubleClick={() => set({ rot: 0 })} /></Row>
+    {(el.kind === "shape" || el.kind === "image") && <Row label={`Corners ${el.radius ?? 0}`}><input type="range" min={0} max={300} value={el.radius ?? 0} onChange={(e) => live({ radius: +e.target.value })} onPointerUp={commit} onKeyUp={commit} /></Row>}
     <Row label={`Opacity ${Math.round((el.opacity ?? 1) * 100)}%`}><input type="range" min={0.1} max={1} step={0.05} value={el.opacity ?? 1} onChange={(e) => live({ opacity: +e.target.value })} onPointerUp={commit} onKeyUp={commit} /></Row>
     <div className="row" style={{ marginTop: 10 }}>
       <button type="button" className="btn" onClick={() => layer(1)}>Forward</button>
