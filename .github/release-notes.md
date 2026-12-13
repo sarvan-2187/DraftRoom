@@ -1,11 +1,10 @@
 Draftroom as a desktop app for macOS, Windows and Linux: draft LinkedIn posts in your own voice, plan them on a calendar, approve each one, and let the app publish on schedule.
 
-## New in 1.2.0
+## New in 1.2.1
 
-- **Carousel editor.** Studio carousels are now editable like a design tool: drag, resize and restyle anything on a slide, add text, shapes and images, and put a photo behind your slides with a darken slider.
-- **9 carousel templates:** Ink, Paper, Draftroom, Editorial, Poster, Split, Big number, Card and Photo. Switching keeps your words.
-- **Undo and redo** in the editor, and your deck autosaves in the app.
-- Fixed sideways scrolling on narrow windows.
+- **Graphics for carousels.** A Graphics drawer in the editor adds 57 vector graphics: arrows, lines, shapes, hand-drawn marks, icons, charts and decor. They stay crisp at any size and take the template's colours.
+- **Rotate any layer,** and flip images and graphics.
+- **Two new templates:** Sketch (warm paper, hand-drawn marks) and Pop (electric blue with sparkles). 11 in total.
 
 ## Download
 
