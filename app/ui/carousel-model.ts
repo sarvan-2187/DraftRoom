@@ -33,6 +33,8 @@ export const rid = () => Math.random().toString(36).slice(2, 10);
 type Kind = "cover" | "mid" | "last";
 interface Tpl {
   id: string; name: string; note: string; image?: boolean;
+  /** A background picture that ships with the app (in public/carousel-bg). */
+  preview?: string;
   swatch: [string, string, string];
   bg: (k: Kind) => Bg;
   layout: (c: Copy, k: Kind, i: number, n: number, handle: string) => El[];
@@ -171,6 +173,66 @@ export const TEMPLATES: Tpl[] = [
       ...(k === "cover" ? [gfx("chevrons", W - M - 200, H - 170, 200, 80, "#ffd60a")] : []),
     ],
   },
+  // ---- Picture templates: the background is part of the template, so the type is set for that picture.
+  {
+    id: "glow", name: "Glow", note: "Dark grain with a magenta glow", preview: "/carousel-bg/glow.jpg", swatch: ["#1a0117", "#fbf2f8", "#ff5c9d"],
+    bg: () => ({ color: "#1a0117", image: "/carousel-bg/glow.jpg", overlay: 0 }),
+    layout: (c, k, i, n, h) => [
+      ...chrome(h, i, n, "#b79bb0"),
+      shape(M, k !== "cover" ? 250 : 360, 120, 12, "#ff5c9d"),
+      text("title", c.title, M, k !== "cover" ? 300 : 410, W - 2 * M, { size: k === "cover" ? 116 : 86, weight: 700, color: "#fbf2f8", lh: 1.0 }),
+      text("body", c.body, M, k !== "cover" ? 520 : 820, W - 2 * M - 80, { size: 44, color: "#dcc8d6", lh: 1.32 }),
+      ...swipe(k, "#ffd1e6", H - 130),
+    ],
+  },
+  {
+    id: "riso", name: "Riso", note: "Risograph pink with violet circles", preview: "/carousel-bg/riso.jpg", swatch: ["#fb63b1", "#1c0a2e", "#5b2bb8"],
+    bg: () => ({ color: "#fb63b1", image: "/carousel-bg/riso.jpg", overlay: 0 }),
+    // The circles fill the lower part, so the words stay in the top half.
+    layout: (c, k, i, n, h) => [
+      ...chrome(h, i, n, "#4a1240"),
+      text("title", c.title, M, k !== "cover" ? 210 : 250, W - 2 * M, { font: "display", caps: true, size: k === "cover" ? 150 : 112, color: "#1c0a2e", lh: 0.94 }),
+      text("body", c.body, M, k !== "cover" ? 420 : 640, W - 2 * M - 120, { size: 42, weight: 500, color: "#2b0f3f", lh: 1.3 }),
+      ...swipe(k, "#ffffff", H - 140),
+    ],
+  },
+  {
+    id: "concrete", name: "Concrete", note: "Grey wall in late sun, serif type", preview: "/carousel-bg/concrete.jpg", swatch: ["#a0988e", "#211d1a", "#7a4a1e"],
+    bg: () => ({ color: "#a0988e", image: "/carousel-bg/concrete.jpg", overlay: 0 }),
+    layout: (c, k, i, n, h) => [
+      text("handle", h, M, 70, 600, { font: "serif", italic: true, size: 36, color: "#3b342e" }),
+      text("page", String(i + 1).padStart(2, "0"), W - M - 200, 58, 200, { font: "serif", size: 56, color: "#3b342e", align: "right" }),
+      text("title", c.title, M, k !== "cover" ? 240 : 300, W - 2 * M - 60, { font: "serif", size: k === "cover" ? 132 : 98, color: "#211d1a", lh: 0.98 }),
+      text("body", c.body, M, k !== "cover" ? 460 : 780, W - 2 * M - 220, { size: 40, weight: 500, color: "#2c2622", lh: 1.38 }),
+      ...swipe(k, "#211d1a"),
+    ],
+  },
+  {
+    id: "desk", name: "Desk", note: "Paper on a desk, pencil and squiggle", preview: "/carousel-bg/desk.jpg", swatch: ["#e6d7c5", "#1d1a22", "#e0662a"],
+    bg: () => ({ color: "#e6d7c5", image: "/carousel-bg/desk.jpg", overlay: 0 }),
+    // The paper has a wooden edge and a pencil at the foot, so everything sits inside a wider margin.
+    layout: (c, k, i, n, h) => [
+      text("handle", h, M + 30, 100, 600, { font: "mono", size: 28, color: "#6f6458" }),
+      text("page", `${i + 1} / ${n}`, W - M - 330, 100, 300, { font: "mono", size: 28, color: "#6f6458", align: "right" }),
+      ...(k === "last" ? [gfx("check-circle", M + 30, 250, 130, 130, "#e0662a", { fill2: "#f4ece1" })] : []),
+      text("title", c.title, M + 30, k === "cover" ? 320 : k === "mid" ? 260 : 430, W - 2 * M - 60, { size: k === "cover" ? 104 : 80, weight: 800, color: "#1d1a22", lh: 1.02 }),
+      gfx("underline", M + 30, k === "cover" ? 660 : k === "mid" ? 480 : 560, 300, 50, "#e0662a", { sw: 8 }),
+      text("body", c.body, M + 30, k === "cover" ? 760 : k === "mid" ? 570 : 650, W - 2 * M - 60, { size: 42, color: "#3a332d", lh: 1.36 }),
+      ...(k === "cover" ? [gfx("arrow", W - M - 220, H - 290, 190, 60, "#1d1a22", { sw: 7 })] : []),
+    ],
+  },
+  {
+    id: "blueprint", name: "Blueprint", note: "Navy grid for how-tos and tech", preview: "/carousel-bg/blueprint.jpg", swatch: ["#00183a", "#ffffff", "#7fb2ff"],
+    bg: () => ({ color: "#00183a", image: "/carousel-bg/blueprint.jpg", overlay: 0 }),
+    layout: (c, k, i, n, h) => [
+      ...chrome(h, i, n, "#8fb4e8"),
+      text("hint", k === "cover" ? "GUIDE" : k === "last" ? "SUMMARY" : `STEP ${String(i).padStart(2, "0")}`, M, k !== "cover" ? 230 : 330, 600, { role: "deco", font: "mono", size: 30, weight: 500, color: "#7fb2ff" }),
+      text("title", c.title, M, k !== "cover" ? 290 : 400, W - 2 * M, { size: k === "cover" ? 108 : 82, weight: 700, color: "#ffffff", lh: 1.02 }),
+      gfx("dashed", M, k !== "cover" ? 440 : 760, W - 2 * M, 24, "#7fb2ff", { sw: 5, opacity: 0.8 }),
+      text("body", c.body, M, k !== "cover" ? 500 : 830, W - 2 * M - 60, { size: 42, color: "#d3e0f7", lh: 1.36 }),
+      ...swipe(k, "#7fb2ff"),
+    ],
+  },
   {
     id: "photo", name: "Photo", note: "Your image full-bleed, text at the foot", image: true, swatch: ["#2b2630", "#ffffff", "#ff5c9d"],
     bg: () => ({ color: "#2b2630", overlay: 0.45 }),
@@ -186,10 +248,63 @@ export const TEMPLATES: Tpl[] = [
 export const tplById = (id: string) => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
 const kindOf = (i: number, n: number): Kind => (i === 0 ? "cover" : i === n - 1 && n > 2 ? "last" : "mid");
 
+// ---- Text height, so a long headline pushes what sits under it down instead of running into it.
+let ctx: CanvasRenderingContext2D | null | undefined;
+const FALLBACK_W: Record<Font, number> = { sans: 0.56, serif: 0.46, display: 0.44, mono: 0.6 };
+function fontFamily(f: Font): string | null {
+  if (typeof document === "undefined") return null;
+  const v = { sans: "--font-sans", serif: "--font-serif", display: "--font-display", mono: "--font-mono" }[f];
+  return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || null;
+}
+/** Lines a text layer wraps to: measured with the real font in the browser, estimated elsewhere. */
+export function lineCount(el: El): number {
+  const words = (el.text ?? "").split(/\s+/).filter(Boolean);
+  if (!words.length) return 1;
+  const size = el.size ?? 46, font = el.font ?? "sans";
+  if (ctx === undefined) ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+  const fam = fontFamily(font);
+  const width = (t: string) => {
+    const s = el.caps ? t.toUpperCase() : t;
+    if (ctx && fam) { ctx.font = `${el.italic ? "italic " : ""}${el.weight ?? 400} ${size}px ${fam}`; return ctx.measureText(s).width; }
+    return s.length * size * FALLBACK_W[font] * ((el.weight ?? 400) >= 700 ? 1.06 : 1);
+  };
+  let lines = 1, cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && width(next) > el.w) { lines++; cur = w; } else cur = next;
+  }
+  return lines;
+}
+export const textHeight = (el: El) => lineCount(el) * (el.size ?? 46) * (el.lh ?? 1.2);
+
+const GAP = 56;
+/**
+ * Move the layers under the title (rules, cards, squiggles and the body) down when a long title would reach them,
+ * and stretch a colour block that frames the title. If the body would then fall off the page, shrink the title.
+ */
+function flow(els: El[], pass = 0): El[] {
+  const title = els.find((e) => e.role === "title" && e.kind === "text");
+  const body = els.find((e) => e.role === "body" && e.kind === "text");
+  if (!title || !body || body.y <= title.y) return els;
+  const below = els.filter((e) => e !== title && e.y > title.y && e.y <= body.y && (e.role === "body" || e.role === "deco"));
+  const first = Math.min(...below.map((e) => e.y));
+  const dy = Math.max(0, Math.round(title.y + textHeight(title) + GAP - first));
+  if (!dy) return els;
+  if (pass < 4 && body.y + dy + textHeight(body) > H - 150) {
+    return flow(els.map((e) => (e === title ? { ...e, size: Math.round((e.size ?? 46) * 0.88) } : e)), pass + 1);
+  }
+  return els.map((e) => {
+    if (below.includes(e)) return { ...e, y: e.y + dy };
+    const frames = e.kind === "shape" && e.y < title.y && e.y + e.h > title.y && e.y + e.h <= body.y;
+    return frames ? { ...e, h: e.h + dy } : e;
+  });
+}
+
 export function buildSlide(tplId: string, c: Copy, i: number, n: number, handle: string, keepBg?: Bg): SlideDoc {
   const t = tplById(tplId); const k = kindOf(i, n);
   const bg = t.bg(k);
-  return { id: rid(), bg: keepBg?.image ? { ...bg, image: keepBg.image, overlay: bg.overlay ?? 0.35 } : bg, els: t.layout(c, k, i, n, handle) };
+  const own = keepBg?.image && !keepBg.image.startsWith("/carousel-bg/") ? keepBg.image : undefined;
+  return { id: rid(), bg: own ? { ...bg, image: own, overlay: bg.overlay || 0.35 } : bg, els: flow(t.layout(c, k, i, n, handle)) };
 }
 
 export const buildDeck = (tplId: string, copy: Copy[], handle: string): Deck =>

@@ -25,7 +25,7 @@ export function SlideCanvas({ s, sel, editing, onDown, onEdit, onText }: {
         const interactive = !!onDown;
         const isEditing = editing === el.id;
         return (
-          <div key={el.id} className={`cv-el cv-${el.kind}${sel === el.id ? " on" : ""}${interactive ? " live" : ""}`} style={style}
+          <div key={el.id} data-id={el.id} className={`cv-el cv-${el.kind}${sel === el.id ? " on" : ""}${interactive ? " live" : ""}`} style={style}
             tabIndex={interactive ? 0 : undefined} role={interactive ? "button" : undefined}
             aria-label={interactive ? (el.kind === "text" ? `Text: ${(el.text ?? "").slice(0, 40)}` : el.kind === "graphic" ? gById(el.g)?.name ?? "Graphic" : el.kind) : undefined}
             onPointerDown={interactive && !isEditing ? (e) => onDown!(e, el, "move") : undefined}
@@ -81,7 +81,29 @@ function pickImage(): Promise<File | null> {
 }
 
 const SNAP = 12;
-type Drag = { id: string; mode: "move" | "resize"; sx: number; sy: number; ox: number; oy: number; ow: number; oh: number; moved: boolean };
+type Drag = { id: string; mode: "move" | "resize"; sx: number; sy: number; ox: number; oy: number; ow: number; oh: number; moved: boolean; xs: number[]; ys: number[] };
+
+/** Lines a moving layer can snap to: the page centre and margins, plus every other layer's edges and centre. */
+function snapTargets(stage: HTMLElement | null, skip: string) {
+  const xs = [W / 2, M, W - M], ys = [H / 2, M, H - M];
+  stage?.querySelectorAll<HTMLElement>(".cv-el[data-id]").forEach((n) => {
+    if (n.dataset.id === skip) return;
+    const x = n.offsetLeft, y = n.offsetTop, w = n.offsetWidth, h = n.offsetHeight;
+    if (w >= W - 1 && h >= H - 1) return; // full-page backgrounds would snap everything
+    xs.push(x, x + w / 2, x + w); ys.push(y, y + h / 2, y + h);
+  });
+  return { xs, ys };
+}
+
+/** Best snap for a box edge set (start, centre, end): the shift to apply and the guide line, if any is within reach. */
+function snap1(pos: number, size: number, lines: number[]): { d: number; at?: number } {
+  let best = { d: 0, at: undefined as number | undefined, dist: SNAP };
+  for (const edge of [pos, pos + size / 2, pos + size]) for (const l of lines) {
+    const dist = Math.abs(l - edge);
+    if (dist < best.dist) best = { d: l - edge, at: l, dist };
+  }
+  return { d: best.d, at: best.at };
+}
 
 export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; setDeck: (d: Deck, commit?: boolean) => void; say: (m: string) => void }) {
   const [cur, setCur] = useState(0);
@@ -126,7 +148,8 @@ export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; set
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
     setSel(target.id); setEditing(null);
     const h = target.kind === "text" ? ((e.currentTarget.closest(".cv-el") as HTMLElement)?.offsetHeight ?? 0) : target.h;
-    drag.current = { id: target.id, mode, sx: e.clientX, sy: e.clientY, ox: target.x, oy: target.y, ow: target.w || 400, oh: h, moved: false };
+    const node = (e.currentTarget as HTMLElement).closest(".cv-el") as HTMLElement | null;
+    drag.current = { id: target.id, mode, sx: e.clientX, sy: e.clientY, ox: target.x, oy: target.y, ow: node?.offsetWidth || target.w || 400, oh: h, moved: false, ...snapTargets(stage.current, target.id) };
   };
   useEffect(() => {
     const move = (e: PointerEvent) => {
@@ -143,11 +166,11 @@ export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; set
       }
       let x = Math.round(d.ox + dx), y = Math.round(d.oy + dy);
       const g: { v?: number; h?: number } = {};
-      const cx = x + d.ow / 2, cy = y + d.oh / 2;
-      if (Math.abs(cx - W / 2) < SNAP) { x = Math.round(W / 2 - d.ow / 2); g.v = W / 2; }
-      else if (Math.abs(x - M) < SNAP) { x = M; g.v = M; }
-      else if (Math.abs(x + d.ow - (W - M)) < SNAP) { x = W - M - d.ow; g.v = W - M; }
-      if (Math.abs(cy - H / 2) < SNAP) { y = Math.round(H / 2 - d.oh / 2); g.h = H / 2; }
+      // Hold Alt to place freely.
+      if (!e.altKey) {
+        const sx = snap1(x, d.ow, d.xs), sy = snap1(y, d.oh, d.ys);
+        x = Math.round(x + sx.d); y = Math.round(y + sy.d); g.v = sx.at; g.h = sy.at;
+      }
       setGuides(g);
       patchEl(d.id, { x, y }, false);
     };
@@ -225,7 +248,7 @@ export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; set
         {TEMPLATES.map((x) => (
           <button key={x.id} type="button" role="radio" aria-checked={deck.template === x.id} className="cv-tpl" title={x.note}
             onClick={() => { setDeck(restyle(deck, x.id)); setSel(null); }}>
-            <span className="sw" style={{ background: x.swatch[0] }}><i style={{ background: x.swatch[2] }} /><b style={{ background: x.swatch[1] }} /></span>
+            <span className="sw" style={{ background: x.preview ? `${x.swatch[0]} url("${x.preview}") center / cover` : x.swatch[0] }}><i style={{ background: x.swatch[2] }} /><b style={{ background: x.swatch[1] }} /></span>
             {x.name}
           </button>))}
       </div>
@@ -287,7 +310,7 @@ export default function CarouselEditor({ deck, setDeck, say }: { deck: Deck; set
               </div>
             </div>
           </div>
-          <p className="cv-tip">Drag to move, corner to resize (Shift keeps the ratio). Double-click or Enter to edit text. Arrows nudge, Delete removes, Ctrl/⌘+D duplicates, Ctrl/⌘+Z undoes.</p>
+          <p className="cv-tip">Drag to move (snaps to the page and other layers; hold Alt to place freely), corner to resize (Shift keeps the ratio). Double-click or Enter to edit text. Arrows nudge, Delete removes, Ctrl/⌘+D duplicates, Ctrl/⌘+Z undoes.</p>
         </div>
 
         <aside className="cv-panel" aria-label="Properties">

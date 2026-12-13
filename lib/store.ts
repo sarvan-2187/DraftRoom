@@ -17,7 +17,7 @@ function github() {
 
 type Gh = NonNullable<ReturnType<typeof github>>;
 
-async function ghRequest(cfg: Gh, name: string, method: string, body?: unknown) {
+async function ghRequest(cfg: Gh, name: string, method: string, body?: unknown, accept = "application/vnd.github+json") {
   const url = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.dir}/${name}` +
     (method === "GET" ? `?ref=${encodeURIComponent(cfg.branch)}` : "");
   return fetch(url, {
@@ -25,7 +25,7 @@ async function ghRequest(cfg: Gh, name: string, method: string, body?: unknown) 
     cache: "no-store",
     headers: {
       Authorization: `Bearer ${cfg.token}`,
-      Accept: "application/vnd.github+json",
+      Accept: accept,
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "draftroom",
     },
@@ -88,3 +88,47 @@ export async function mutateJson<T, R>(name: string, empty: T, message: string, 
 export const getDb = () => getJson<Db>("posts.json", { posts: [] });
 export const mutate = <T,>(message: string, fn: (db: Db) => T | Promise<T>) =>
   mutateJson<Db, T>("posts.json", { posts: [] }, message, fn);
+
+export const storedRemotely = () => !!github();
+
+// ---- Binary files (carousel pictures). Names are content hashes, so a file never changes once written.
+const ASSET_DIR = "carousel-assets";
+const ASSET_NAME = /^[a-f0-9]{64}\.(jpg|png|webp)$/;
+export const isAssetName = (n: string) => ASSET_NAME.test(n);
+
+export async function putAsset(name: string, data: Buffer): Promise<void> {
+  if (!isAssetName(name)) throw new Error("Bad asset name");
+  const cfg = github();
+  if (cfg) {
+    const res = await ghRequest(cfg, `${ASSET_DIR}/${name}`, "PUT", {
+      message: "chore(data): carousel image", branch: cfg.branch, content: data.toString("base64"),
+    });
+    // 422 without a sha means the file is already there; same name means same bytes.
+    if (!res.ok && res.status !== 422) throw new Error(`GitHub write failed (${res.status})`);
+    return;
+  }
+  if (process.env.VERCEL) throw new Error("Storage not configured: set GITHUB_TOKEN and GITHUB_REPO in Vercel.");
+  const dir = path.join(LOCAL_DIR, ASSET_DIR), file = path.join(dir, name);
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(file, data, { flag: "wx" }).catch((e: NodeJS.ErrnoException) => { if (e.code !== "EEXIST") throw e; });
+}
+
+export async function getAsset(name: string): Promise<Buffer | null> {
+  if (!isAssetName(name)) return null;
+  const cfg = github();
+  if (cfg) {
+    const res = await ghRequest(cfg, `${ASSET_DIR}/${name}`, "GET", undefined, "application/vnd.github.raw");
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`GitHub read failed (${res.status})`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  try { return await fs.readFile(path.join(LOCAL_DIR, ASSET_DIR, name)); } catch { return null; }
+}
+
+/** Delete local pictures no saved deck uses. On GitHub they stay: each delete would be another commit. */
+export async function pruneAssets(keep: Set<string>): Promise<void> {
+  if (github() || process.env.VERCEL) return;
+  const dir = path.join(LOCAL_DIR, ASSET_DIR);
+  const names = await fs.readdir(dir).catch(() => [] as string[]);
+  await Promise.all(names.filter((n) => isAssetName(n) && !keep.has(n)).map((n) => fs.unlink(path.join(dir, n)).catch(() => {})));
+}

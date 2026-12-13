@@ -54,10 +54,33 @@ function usePrint(pageCss: string, fileName = "draftroom.pdf") {
 }
 
 const SAVE_KEY = "draftroom.carousel.v2";
-interface Saved { deck: Deck; caption: string; brief: string }
+interface Saved { deck: Deck; caption: string; brief: string; savedAt?: string }
 function loadSaved(): Saved | null {
   try { const v = localStorage.getItem(SAVE_KEY); return v ? (JSON.parse(v) as Saved) : null; } catch { return null; }
 }
+
+// Pictures are uploaded once as files (named by their hash) and the deck keeps only their URLs.
+const uploaded = new Map<string, string>();
+async function upload(src: string): Promise<string> {
+  if (!src.startsWith("data:")) return src;
+  const hit = uploaded.get(src); if (hit) return hit;
+  const blob = await (await fetch(src)).blob();
+  const res = await fetch("/api/studio/asset", { method: "POST", body: blob, headers: { "content-type": blob.type } });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error ?? `Upload failed (${res.status})`);
+  uploaded.set(src, j.url); return j.url;
+}
+async function externalize(d: Deck): Promise<Deck> {
+  return {
+    ...d, slides: await Promise.all(d.slides.map(async (sl) => ({
+      ...sl,
+      bg: sl.bg.image ? { ...sl.bg, image: await upload(sl.bg.image) } : sl.bg,
+      els: await Promise.all(sl.els.map(async (e) => (e.src ? { ...e, src: await upload(e.src) } : e))),
+    }))),
+  };
+}
+const sigOf = (deck: Deck | null, caption: string, brief: string) => JSON.stringify({ deck, caption, brief });
+type Sync = "idle" | "saving" | "saved" | "local";
 
 function Carousel({ seed, say, onCompose }: { seed: { slides: Slide[]; caption: string } | null; say: (m: string) => void; onCompose: (t: string) => void }) {
   const [saved] = useState(() => (seed ? null : loadSaved()));
@@ -79,15 +102,80 @@ function Carousel({ seed, say, onCompose }: { seed: { slides: Slide[]; caption: 
   const undo = useCallback(() => { const h = hist.current; const p = h.past.pop(); if (!p) return; if (h.base) h.future.push(h.base); h.base = p; setDeckState(p); }, []);
   const redo = useCallback(() => { const h = hist.current; const f = h.future.pop(); if (!f) return; if (h.base) h.past.push(h.base); h.base = f; setDeckState(f); }, []);
 
-  // Autosave in this browser (or the desktop app) so a refresh doesn't lose a deck.
-  const warned = useRef(false);
+  // Autosave to the data folder (data/carousel.json plus picture files), with this browser as a fast cache.
+  // The server copy is what follows you to another browser or the desktop app.
+  const [sync, setSync] = useState<Sync>("idle");
+  const [syncErr, setSyncErr] = useState("");
+  const lastSig = useRef(sigOf(deck, caption, brief));
+  const remote = useRef(false);
+  const touched = useRef(false);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef<{ deck: Deck; caption: string; brief: string; sig: string } | null>(null);
+
+  const save = useCallback(async (d: Deck, cap: string, br: string, sig: string) => {
+    setSync("saving");
+    try {
+      const small = await externalize(d);
+      const res = await fetch("/api/studio/deck", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ deck: small, caption: cap, brief: br }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? `Save failed (${res.status})`);
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ deck: small, caption: cap, brief: br, savedAt: j.updatedAt })); } catch { /* cache only */ }
+      lastSig.current = sig; if (pending.current?.sig === sig) pending.current = null;
+      setSync("saved"); setSyncErr("");
+    } catch (e) {
+      // Keep the work in this browser and say so; the next edit tries the server again.
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ deck: d, caption: cap, brief: br, savedAt: new Date().toISOString() })); } catch { /* too big */ }
+      setSync("local"); setSyncErr((e as Error).message);
+    }
+  }, []);
+
+  // Open the server copy unless this browser holds newer work that never reached it.
   useEffect(() => {
-    const t = setTimeout(() => {
-      try { if (deck) localStorage.setItem(SAVE_KEY, JSON.stringify({ deck, caption, brief })); }
-      catch { if (!warned.current) { warned.current = true; say("This carousel is too big to autosave (large images). Download the PDF before closing."); } }
-    }, 600);
+    if (seed) return;
+    let gone = false;
+    fetch("/api/studio/deck").then((r) => (r.ok ? r.json() : null)).then((s: (Saved & { updatedAt?: string; remote?: boolean }) | null) => {
+      if (gone || !s) return;
+      remote.current = !!s.remote;
+      if (touched.current) return;
+      const localNewer = !!deck && (!s.deck || (!!saved?.savedAt && (!s.updatedAt || saved.savedAt > s.updatedAt)));
+      if (localNewer) {
+        // Work from before this feature, or from a session that couldn't reach the server: send it up now.
+        const sig = lastSig.current; lastSig.current = "";
+        queue.current = queue.current.then(() => save(deck!, caption, brief, sig));
+        return;
+      }
+      if (!s.deck) return;
+      if (sigOf(s.deck, s.caption, s.brief) === lastSig.current) return;
+      lastSig.current = sigOf(s.deck, s.caption, s.brief);
+      hist.current = { past: [], future: [], base: s.deck };
+      setDeckState(s.deck); setCaption(s.caption); setBrief(s.brief); setTpl(s.deck.template); setSync("saved");
+    }).catch(() => { /* offline: keep the browser copy */ });
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!deck) return;
+    const sig = sigOf(deck, caption, brief);
+    if (sig === lastSig.current) return;
+    touched.current = true;
+    pending.current = { deck, caption, brief, sig };
+    // On GitHub storage every save is a commit, so wait for a longer pause in typing.
+    const t = setTimeout(() => { queue.current = queue.current.then(() => save(deck, caption, brief, sig)); }, remote.current ? 6000 : 1200);
     return () => clearTimeout(t);
-  }, [deck, caption, brief, say]);
+  }, [deck, caption, brief, save]);
+
+  // Leaving the page with an edit still waiting: send it if its pictures are already uploaded.
+  useEffect(() => {
+    const flush = () => {
+      const p = pending.current; if (!p) return;
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ deck: p.deck, caption: p.caption, brief: p.brief, savedAt: new Date().toISOString() })); } catch { /* too big */ }
+      const body = JSON.stringify({ deck: p.deck, caption: p.caption, brief: p.brief });
+      if (body.length < 60_000 && !body.includes("\"data:image/")) fetch("/api/studio/deck", { method: "PUT", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => {});
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
 
   async function generate() {
     setBusy(true);
@@ -139,7 +227,15 @@ function Carousel({ seed, say, onCompose }: { seed: { slides: Slide[]; caption: 
         <button className="btn" onClick={redo} disabled={!hist.current.future.length}>Redo</button>
         <button className="btn" onClick={() => { navigator.clipboard?.writeText(caption); say("Caption copied"); }}>Copy caption</button>
         <button className="btn" onClick={() => onCompose(caption)}>Use caption as a post</button>
-        <button className="btn danger" onClick={() => { if (confirm("Clear this carousel? This can't be undone.")) { setDeck(null as unknown as Deck); try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode */ } } }}>Clear</button>
+        <button className="btn danger" onClick={() => {
+          if (!confirm("Clear this carousel? This can't be undone.")) return;
+          setDeck(null as unknown as Deck); pending.current = null; lastSig.current = sigOf(null, caption, brief); setSync("idle");
+          try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode */ }
+          queue.current = queue.current.then(() => fetch("/api/studio/deck", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ deck: null, caption: "", brief }) }).then(() => undefined, () => undefined));
+        }}>Clear</button>
+        <span className="cv-sync" role="status" title={syncErr || undefined}>
+          {sync === "saving" ? "Saving…" : sync === "saved" ? "Saved" : sync === "local" ? "Saved in this browser only" : ""}
+        </span>
       </div>
       <CarouselEditor deck={deck} setDeck={setDeck} say={say} />
       <div className="field" style={{ marginTop: 20 }}><label htmlFor="cap">Post caption</label><textarea id="cap" style={{ minHeight: 90 }} value={caption} onChange={(e) => setCaption(e.target.value)} /></div>

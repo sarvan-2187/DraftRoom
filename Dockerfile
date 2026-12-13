@@ -35,6 +35,7 @@ RUN set -e; pkgs=""; \
 ENV HOME=/home/app CLAUDE_CONFIG_DIR=/home/app/.claude CODEX_HOME=/home/app/.codex USE_BUILTIN_RIPGREP=0
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
+COPY --from=build --chown=app:app /app/public ./public
 USER app
 VOLUME /app/data
 EXPOSE 3000

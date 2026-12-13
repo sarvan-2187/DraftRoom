@@ -40,7 +40,7 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 |---|---|
 | **Write** | Draft from a raw idea, get 3 alternative hooks, format with bold/italic/serif/mono letters, check how "AI" it sounds, preview as it will look in the feed |
 | **Plan** | Month calendar with drag-to-reschedule, weekly planner from your content pillars, an idea bank, and an "interview me" flow so you always have something true to say |
-| **Create** | Carousels in a drag-and-drop editor (11 templates, 50+ graphics such as arrows, hand-drawn marks, icons and charts, your own background photos, rotate and flip, undo, autosave) that export to PDF for document posts; images, video and pamphlets, each with an **Open in Canva** button |
+| **Create** | Carousels in a drag-and-drop editor (16 templates including 5 with ready-made backgrounds, 50+ graphics such as arrows, hand-drawn marks, icons and charts, your own photos, snapping, rotate and flip, undo) and export to PDF for document posts. Decks save to your data folder, so they follow you between browsers and the desktop app; images, video and pamphlets, each with an **Open in Canva** button |
 | **Repurpose** | Turn an article link or pasted transcript into a post plus a 7-slide carousel |
 | **Engage** | Draft three comment options for a post you paste in. You post them yourself |
 | **Skills** | Run 22 of the 24 bundled LinkedIn skills right in the app: profile rewrites, DM notes, comment replies, hook breakdowns, a story-bank interview and more. Paste your text, follow up, copy the result or open it in Compose |
@@ -286,7 +286,7 @@ app/
     data/[name]/      ideas, swipe, metrics lists
 lib/                  ai (engines), store, linkedin, publish, unicode, humanize, csv, fetchText, replicate
 desktop/              Electron shell: main.cjs, preload.cjs, installer config
-data/                 posts.json (+ voice / ideas / swipe / metrics once you use them)
+data/                 posts.json (+ voice / ideas / swipe / metrics / carousel.json and carousel-assets/ once you use them)
 .claude/skills/       24 LinkedIn skills (symlinks into skills-vendor/)
 skills-vendor/        the three skill packs, untouched
 middleware.ts         password gate + brute-force throttle

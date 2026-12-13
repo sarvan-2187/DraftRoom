@@ -5,6 +5,7 @@ Home for every LinkedIn post: drafts, the schedule, and what was published.
 ## Where things live
 - `data/posts.json` is the post database. Statuses: `draft` -> `approved` -> `publishing` -> `published` | `failed`.
 - `.claude/skills/` holds 24 LinkedIn skills (symlinks into `skills-vendor/`, MIT, third-party). Run `npm run skills:index` after adding one.
+- `data/carousel.json` is the carousel open in Studio; its pictures are in `data/carousel-assets/` (named by content hash). Template backgrounds ship in `public/carousel-bg/`.
 - `app/` is the Next.js UI. `app/api/cron/publish` publishes approved posts that are due.
 - `lib/ai.ts` picks the AI engine: API key, or the owner's `claude` / `codex` / `agy` / `copilot` / `opencode` / `grok` CLI login. Keep the CLI sandboxing (empty temp cwd, minimal env, tools off) when changing it.
 - `desktop/` is the Electron shell. `npm run desktop` runs it; keep it low on memory (no extra processes, no hidden windows).
