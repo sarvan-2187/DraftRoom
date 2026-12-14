@@ -123,23 +123,22 @@
       const k = files[0].kind;
       return `<div class="dl-row${os === OS ? " mine" : ""}">
         <div class="dl-os">${icon(os)}<div><b>${k.label}</b>${os === OS ? '<span class="tag">Your computer</span>' : ""}<small>${esc(k.detail)}</small></div></div>
-        <div class="dl-files">${files.map((a, i) => `<a class="btn ${i === 0 && os === OS ? "primary" : "line"}" href="${esc(a.browser_download_url)}" download>
+        <div class="dl-files">${files.map((a, i) => `<a class="btn ${i === 0 && os === OS ? "btn--primary" : "btn--secondary"}" href="${esc(a.browser_download_url)}" download>
           <span>${esc(a.kind.file)}</span><small>${size(a.size)}</small></a>`).join("")}</div>
       </div>`;
     }).join("") + (sums ? `<p class="sums">Check a download against <a href="${esc(sums.browser_download_url)}">SHA256SUMS.txt</a>.</p>` : "");
 
     // The hero button points straight at the right installer.
+    // The main buttons keep their words everywhere; on a computer they point straight at its installer.
     const mine = assets.find((a) => a.kind.os === OS && a.kind.primary);
-    const btn = $("[data-primary-dl]"), label = $("[data-primary-label]"), meta = $("[data-primary-meta]");
+    const meta = $("[data-primary-meta]");
     if (mine) {
-      btn.href = mine.browser_download_url; btn.setAttribute("download", "");
-      label.textContent = `Download for ${mine.kind.label}`;
-      meta.textContent = `Version ${v} · ${mine.kind.file} · ${size(mine.size)} · free`;
+      $$("[data-primary-dl]").forEach((b) => { b.href = mine.browser_download_url; b.setAttribute("download", ""); });
+      meta.textContent = `Free and open source. Version ${v} for ${mine.kind.label}, ${size(mine.size)}.`;
     } else if (OS === "mobile") {
-      label.textContent = "Get it for your computer";
-      meta.textContent = `Version ${v} for macOS, Windows and Linux. Open this page on your computer to install.`;
+      meta.textContent = `Free and open source. Version ${v} for macOS, Windows and Linux; open this page on your computer to install.`;
     } else {
-      label.textContent = `Download version ${v}`;
+      meta.textContent = `Free and open source. Version ${v} for macOS, Windows and Linux.`;
     }
 
     // Notes for the latest version, then a short history.
@@ -160,11 +159,43 @@
     $("[data-dl-list]").innerHTML = ["mac", "win", "linux"].map((os) => {
       const k = KINDS.find((x) => x.os === os && x.primary);
       return `<div class="dl-row${os === OS ? " mine" : ""}"><div class="dl-os">${icon(os)}<div><b>${k.label}</b><small>${esc(k.detail)}</small></div></div>
-        <div class="dl-files"><a class="btn ${os === OS ? "primary" : "line"}" href="/download/${os}"><span>${esc(k.file)}</span><small>Latest</small></a></div></div>`;
+        <div class="dl-files"><a class="btn ${os === OS ? "btn--primary" : "btn--secondary"}" href="/download/${os}"><span>${esc(k.file)}</span><small>Latest</small></a></div></div>`;
     }).join("");
     const mine = KINDS.find((x) => x.os === OS && x.primary);
-    if (mine) { $("[data-primary-dl]").href = `/download/${OS}`; $("[data-primary-label]").textContent = `Download for ${mine.label}`; }
+    if (mine) $$("[data-primary-dl]").forEach((b) => { b.href = `/download/${OS}`; });
   }
+
+  // ---- menu under 1024px: a full-screen sheet that closes on any tap
+  const nav = $(".nav"), toggle = $(".nav__toggle");
+  if (nav && toggle) {
+    const set = (open) => { nav.classList.toggle("is-open", open); toggle.setAttribute("aria-expanded", String(open)); toggle.setAttribute("aria-label", open ? "Close the menu" : "Open the menu"); };
+    toggle.addEventListener("click", () => set(toggle.getAttribute("aria-expanded") !== "true"));
+    $$(".nav__words a").forEach((a) => a.addEventListener("click", () => set(false)));
+    addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
+  }
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- the hero's post card: draft to published, two rounds, then it rests on published
+  const card = $("[data-loop]");
+  if (card) {
+    const steps = $$(".note__steps li", card), chip = $("[data-chip]", card);
+    const names = ["Draft", "Approved", "Publishing", "Published"];
+    const show = (i) => {
+      chip.textContent = names[i];
+      chip.className = `chip${i === 3 ? " chip--done" : i > 0 ? " chip--on" : ""}`;
+      steps.forEach((s, j) => s.classList.toggle("is-on", j <= i));
+    };
+    if (still) show(3);
+    else { let n = 0; show(0); const t = setInterval(() => { n++; show(n % 4); if (n >= 7) clearInterval(t); }, 900); }
+  }
+
+  // ---- the approval rail lights once, when its section comes into view
+  const moment = $("[data-moment]");
+  if (moment && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { moment.classList.add("is-live"); io.disconnect(); } }, { threshold: 0.45 });
+    io.observe(moment);
+  } else if (moment) moment.classList.add("is-live");
 
   loadReleases().then((r) => (r.length ? render(r) : renderUnavailable()), renderUnavailable);
 })();
