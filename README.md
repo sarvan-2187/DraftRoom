@@ -221,6 +221,16 @@ Measured on the packaged Linux build: about **290 MB** with the window open and 
 
 The builds are **unsigned**. On macOS, right-click the app and choose Open the first time. On Windows, choose More info → Run anyway. Signing needs an Apple Developer ID or a Windows code-signing certificate added to the workflow.
 
+## Landing page
+
+`site/` is a static landing page (plain HTML, CSS and JS) published to GitHub Pages by the **Landing page** workflow. It never needs editing for a new version:
+
+- The page reads releases from GitHub in the visitor's browser and offers the installer for their system (macOS, Windows or Linux), with sizes, the SHA256 file, the "New in" notes and earlier versions.
+- If GitHub can't be read from the browser (a private repository, or the hourly rate limit), it uses `release.json`, which the workflow writes from the API on every release, every edit, and when the desktop build finishes attaching installers.
+- A release only shows once its installers are attached, so visitors never get a version with nothing to download.
+
+Set it up once: **Settings → Pages → Source: GitHub Actions**. The repository the page reads from is set in `site/config.js`. Preview locally with `npx serve site` (or any static server).
+
 ## Self-host with Docker
 
 Runs anywhere Docker does: a VPS, a home server, a Raspberry Pi 5. No Vercel, no GitHub token, no database.

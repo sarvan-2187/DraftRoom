@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Draftroom: your LinkedIn, run from one place</title>
+  <meta name="description" content="A desktop app for LinkedIn creators. Draft in your own voice, plan on a calendar, make carousels, approve every post, and let it publish on time. Uses the AI login you already have.">
+  <meta name="theme-color" content="#fbf8fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16101c" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="Draftroom">
+  <meta property="og:description" content="Your LinkedIn, run from one place. Drafts in your voice, a calendar, carousels, and nothing posted without your approval.">
+  <meta property="og:image" content="img/composer.webp">
+  <link rel="icon" href="img/glyph.svg" type="image/svg+xml">
+  <link rel="icon" href="img/icon-64.png" sizes="64x64">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="Draftroom home">
+      <img src="img/logo.svg" alt="" width="32" height="32">
+      <span>Draftroom</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#safety">Safety</a>
+      <a href="#download">Download</a>
+    </nav>
+    <a class="pill" href="#download" data-version-pill hidden><span class="dot" aria-hidden="true"></span><span data-version>Latest</span></a>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow">Desktop app for macOS, Windows and Linux</p>
+        <h1>Your LinkedIn, run from <em>one place.</em></h1>
+        <p class="lede">Draft in your own voice, plan on a calendar, make carousels, approve every post, and let Draftroom publish it on time. It drafts with the AI you already pay for, so there's no new subscription.</p>
+        <div class="cta">
+          <a class="btn primary" href="#download" data-primary-dl>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-primary-label>Download Draftroom</span>
+          </a>
+          <a class="btn ghost" href="#download" data-other-link>All platforms</a>
+        </div>
+        <p class="meta" data-primary-meta aria-live="polite">Free. Your posts stay on your computer.</p>
+      </div>
+      <figure class="hero-shot">
+        <img src="img/composer.webp" width="1600" height="1012" alt="The Draftroom composer: a post being written on the left, a LinkedIn feed preview on the right, and a check for phrases that sound machine-written.">
+      </figure>
+    </section>
+
+    <section class="promises" aria-label="Why Draftroom">
+      <div>
+        <h2>It writes like you.</h2>
+        <p>Paste a few of your real posts once. Every draft, hook and carousel is matched to how you actually write, not to the average of everyone on LinkedIn.</p>
+      </div>
+      <div>
+        <h2>Nothing goes out unreviewed.</h2>
+        <p>Drafts never publish. Only a post you approve goes out, at the time you picked, through LinkedIn's official API.</p>
+      </div>
+      <div>
+        <h2>Your data stays yours.</h2>
+        <p>Posts, ideas and decks are plain files in a folder on your computer. No account to make, no database to rent.</p>
+      </div>
+    </section>
+
+    <section class="features" id="features" aria-labelledby="features-h">
+      <h2 id="features-h" class="section-h">Everything between an idea and a published post</h2>
+
+      <article class="feature">
+        <div class="feature-copy">
+          <p class="kicker">Write</p>
+          <h3>From a messy thought to a post in your voice</h3>
+          <ul>
+            <li>Draft from a raw idea, then pick from three alternative hooks.</li>
+            <li>Bold, italic and serif letters for the few words that need them.</li>
+            <li>A check for phrases that sound machine-written, before anyone else sees it.</li>
+            <li>A preview of how the post will look in the feed.</li>
+          </ul>
+        </div>
+        <img src="img/composer.webp" width="1600" height="1012" loading="lazy" alt="Composer with formatting toolbar and a feed preview.">
+      </article>
+
+      <article class="feature flip">
+        <div class="feature-copy">
+          <p class="kicker">Plan</p>
+          <h3>A calendar you drag posts around on</h3>
+          <ul>
+            <li>Move a post to another day; the time of day is kept.</li>
+            <li>A queue that shows what goes out next, then drafts, approved and published.</li>
+            <li>A weekly planner built from your content pillars.</li>
+          </ul>
+        </div>
+        <img src="img/calendar.webp" width="1600" height="1012" loading="lazy" alt="Month calendar with scheduled posts.">
+      </article>
+
+      <article class="feature">
+        <div class="feature-copy">
+          <p class="kicker">Create</p>
+          <h3>Carousels you can actually design</h3>
+          <ul>
+            <li>16 templates, five with ready-made backgrounds.</li>
+            <li>Drag, resize, rotate and snap text, shapes, photos and 57 graphics.</li>
+            <li>Exports a 1080 × 1350 PDF, ready to upload as a document post.</li>
+          </ul>
+        </div>
+        <img src="img/carousel.webp" width="1600" height="1111" loading="lazy" alt="Carousel editor with template strip, slide list and properties panel.">
+      </article>
+
+      <article class="feature flip">
+        <div class="feature-copy">
+          <p class="kicker">Learn</p>
+          <h3>See what worked, and why</h3>
+          <ul>
+            <li>Import LinkedIn's analytics export.</li>
+            <li>Impressions, engagement rate and your best weekday at a glance.</li>
+            <li>A plain-language review of your last posts.</li>
+          </ul>
+        </div>
+        <img src="img/insights.webp" width="1600" height="1012" loading="lazy" alt="Insights with impressions and engagement over time.">
+      </article>
+
+      <div class="engines">
+        <h3>Drafts with the AI you already use</h3>
+        <p>Signed in to one of these on your computer? Draftroom uses that login. An API key works too.</p>
+        <ul aria-label="Supported AI tools">
+          <li>Claude Code</li><li>Codex</li><li>Antigravity</li><li>GitHub Copilot</li><li>OpenCode</li><li>Grok Build</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="safety" id="safety" aria-labelledby="safety-h">
+      <h2 id="safety-h" class="section-h">Built so it can't embarrass you</h2>
+      <ol>
+        <li><b>Approval gate.</b> Only approved posts with a time in the past are published. Drafts never are.</li>
+        <li><b>No half-written posts.</b> Text with a placeholder like <code>[add: …]</code> can't be approved or published.</li>
+        <li><b>No double posting.</b> A post is marked as sending before the call to LinkedIn, so a crash can't repeat it.</li>
+        <li><b>No auto-engagement.</b> Comments, replies and DMs are drafted for you to post yourself. That's how accounts stay unrestricted.</li>
+      </ol>
+    </section>
+
+    <section class="download" id="download" aria-labelledby="download-h">
+      <div class="dl-head">
+        <h2 id="download-h">Download Draftroom</h2>
+        <p class="dl-version" aria-live="polite"><span data-version>Checking the latest version…</span> <span class="muted" data-released></span></p>
+      </div>
+
+      <div class="dl-grid">
+        <div class="dl-list" data-dl-list>
+          <!-- Filled from the latest GitHub release. This is the fallback when it can't be read. -->
+          <p class="dl-fallback">Get the installers from the <a data-releases-link href="#">releases page</a>.</p>
+        </div>
+
+        <aside class="dl-notes" aria-labelledby="notes-h">
+          <h3 id="notes-h" data-notes-title>What's new</h3>
+          <div class="notes" data-notes><p class="muted">Release notes load from GitHub.</p></div>
+          <details class="older" data-older hidden>
+            <summary>Earlier versions</summary>
+            <ul data-older-list></ul>
+          </details>
+        </aside>
+      </div>
+
+      <div class="first-run">
+        <h3>First launch</h3>
+        <p>The builds aren't code-signed yet, so your system asks once.</p>
+        <dl>
+          <dt>macOS</dt><dd>Right-click Draftroom in Applications, choose <b>Open</b>, then <b>Open</b>.</dd>
+          <dt>Windows</dt><dd>On the SmartScreen prompt, choose <b>More info</b>, then <b>Run anyway</b>.</dd>
+          <dt>Linux</dt><dd>For the AppImage, run <code>chmod +x Draftroom-*.AppImage</code>, then open it.</dd>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p><img src="img/glyph.svg" alt="" width="20" height="20"> Draftroom</p>
+    <p class="muted">Not affiliated with LinkedIn. Screenshots use demo data.</p>
+    <p><a data-releases-link href="#">All releases</a></p>
+  </footer>
+</body>
+</html>

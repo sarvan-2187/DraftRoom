@@ -10,3 +10,4 @@ desktop/server
 desktop/release
 lib/skill-prompts.generated.json
 data/carousel-assets/
+site/release.json
