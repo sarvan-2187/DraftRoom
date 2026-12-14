@@ -1,13 +1,11 @@
-import { getDb } from "./store";
+import { duePostIds } from "./posts";
 import { publishPost } from "./publish";
 
 /** Publishes every APPROVED post whose time has come. Drafts are never touched. */
 export async function publishDue() {
-  const now = Date.now();
-  const due = (await getDb()).posts
-    .filter((p) => p.status === "approved" && p.scheduledAt && +new Date(p.scheduledAt) <= now)
-    .sort((a, b) => +new Date(a.scheduledAt!) - +new Date(b.scheduledAt!));
+  const now = new Date();
+  const due = await duePostIds(now);
   const results = [];
-  for (const p of due) results.push({ id: p.id, ...(await publishPost(p.id)) });
-  return { checked: new Date(now).toISOString(), due: due.length, results };
+  for (const id of due) results.push({ id, ...(await publishPost(id)) });
+  return { checked: now.toISOString(), due: due.length, results };
 }
