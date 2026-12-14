@@ -1,6 +1,6 @@
 # Draftroom for agencies: design
 
-Status: draft for review · 2026-12-14
+Status: ready for approval · 2026-12-14
 
 ## Intent and the why
 
@@ -71,6 +71,7 @@ These were decided by the owner and are not open to the builder:
   - **Admin:** adds/removes clients and staff, connects services (AI key, SMTP, LinkedIn app), sees every client.
   - **Ghostwriter:** sees and works only on clients they are assigned to. Writes, edits, schedules, sends for approval, manages that client's ideas, voice, carousels, analytics.
 - **Nobody at the agency can approve.** The publish path must refuse any post without a valid client approval, regardless of who triggers it (cron, "Publish now", API).
+- **Protecting approval from staff (decided: level B).** Only an Admin can change a client's email. When it changes, the **old address is emailed** ("Your approval email for <agency> was changed to …") and the change is in the audit log. Reconnecting LinkedIn must be the **same LinkedIn account** (`member_urn`) as before; connecting a different account needs an Admin's confirmation and is logged. A ghostwriter can't quietly redirect approvals or swap the account posts go out on. Considered and not chosen: A (anyone edits, log only) and C (client must confirm every change from the old address, which stalls when a client has lost that inbox).
 - **Clients** have no account. They are identified by their email address on the client record, used for approval codes and LinkedIn connection invites.
 
 ### Clients
