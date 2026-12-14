@@ -14,7 +14,7 @@ Home for every LinkedIn post: drafts, the schedule, and what was published.
 1. Never publish, and never set a post to `approved`, unless the user approved that exact text and time in this conversation.
 2. Draft with `/li-post` or `/linkedin-post-writer`, then run `/li-human` or `/linkedin-humanizer` before showing the draft.
 3. Show the user the exact text first, then add the draft through the running app: `POST /api/posts` with `{ "text", "scheduledAt" }` (ISO, UTC). It is created as `draft`. Read posts with `GET /api/posts`. Never write to the database file directly.
-4. To publish from Claude instead of the cron, use `/publish-to-linkedin`: `--dry-run`, show the payload, get a yes, then publish. Then tell the user the returned URL so the post can be marked published in the app; don't hand-edit the database.
+4. To publish a post that is in the app, show the exact text, get a yes, then call `POST /api/posts/<id>/publish`. It claims the post first, so the cron can't send it twice, and records the URL. Use `/publish-to-linkedin` (`--dry-run`, show the payload, get a yes, then publish) only for content that is not a post in the app, such as an image or document post or a comment; if it matches an approved post, move that post back to draft first so the cron doesn't publish it again.
 5. Vendored skills are third-party code. Do not edit `skills-vendor/`; review changes before updating it.
 
 ## Voice

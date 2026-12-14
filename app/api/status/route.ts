@@ -9,7 +9,7 @@ export async function GET() {
   const e = process.env;
   return NextResponse.json({
     password: !!e.APP_PASSWORD, cron: !!e.CRON_SECRET,
-    storage: e.GITHUB_TOKEN && e.GITHUB_REPO ? "github" : e.VERCEL ? "missing" : "local-file",
+    storage: e.DATABASE_URL ? "postgres" : e.VERCEL ? "missing" : "sqlite",
     linkedin: li, claude: !!ai, ai, media: !!e.REPLICATE_API_TOKEN,
   });
 }

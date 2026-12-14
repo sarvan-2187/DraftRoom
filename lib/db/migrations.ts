@@ -43,12 +43,12 @@ export async function migrate(q: Sql): Promise<void> {
     if (done.has(m.id)) continue;
     await q.tx(async (t) => {
       for (const s of m.statements) await t.query(s.replace("{blob}", blob));
+      // The one client every install starts with, seeded in the same transaction as the schema:
+      // if two servers start at once, the schema_migration key lets only one of them commit.
+      if (m.id === 1) {
+        await t.query("insert into client (id, name, timezone, created_at) values ($1, 'Me', 'UTC', $2)", [randomUUID(), new Date().toISOString()]);
+      }
       await t.query("insert into schema_migration (id, applied_at) values ($1, $2)", [m.id, new Date().toISOString()]);
     });
   }
-  // The one client every install starts with. Later phases add more.
-  await q.query(
-    "insert into client (id, name, timezone, created_at) select $1, 'Me', 'UTC', $2 where not exists (select 1 from client)",
-    [randomUUID(), new Date().toISOString()],
-  );
 }

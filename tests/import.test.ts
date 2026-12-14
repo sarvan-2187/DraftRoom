@@ -88,6 +88,41 @@ describe.each(backends())("importing old JSON data on $name", ({ open }) => {
     expect(await listPosts()).toHaveLength(3);
   });
 
+  const onePost = (extra: Record<string, unknown>) => writeFileSync(path.join(dir, "posts.json"), JSON.stringify({
+    posts: [{ id: "p1", text: "t", status: "approved", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", ...extra }],
+  }));
+
+  it("stores imported times as UTC", async () => {
+    onePost({ scheduledAt: "2026-12-14T10:00:00-05:00" });
+    await importLegacy(q, localSource(dir));
+    const [p] = await listPosts();
+    expect(p.scheduledAt).toBe("2026-12-14T15:00:00.000Z");
+    expect(p.createdAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(await duePostIds(new Date("2026-12-14T11:00:00Z"))).toEqual([]);
+    expect(await duePostIds(new Date("2026-12-14T15:00:00Z"))).toEqual(["p1"]);
+  });
+
+  it("refuses an unreadable time", async () => {
+    onePost({ scheduledAt: "next tuesday" });
+    await expect(importLegacy(q, localSource(dir))).rejects.toThrow(/^Could not import posts\.json: .*scheduledAt.*\. Your files are untouched\.$/);
+    expect(existsSync(path.join(dir, "posts.json"))).toBe(true);
+  });
+
+  it("refuses duplicate post ids by name", async () => {
+    const p = { id: "same", text: "t", status: "draft", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
+    writeFileSync(path.join(dir, "posts.json"), JSON.stringify({ posts: [p, p] }));
+    await expect(importLegacy(q, localSource(dir))).rejects.toThrow(/^Could not import posts\.json: duplicate id "same"\. Your files are untouched\.$/);
+    expect(await listPosts()).toEqual([]);
+  });
+
+  it("refuses a missing carousel picture instead of dropping it", async () => {
+    copyFixture();
+    rmSync(path.join(dir, "carousel-assets", PIC));
+    await expect(importLegacy(q, localSource(dir))).rejects.toThrow(/^Could not import carousel\.json: .*picture.*\. Your files are untouched\.$/);
+    expect(await listPosts()).toEqual([]);
+    expect(existsSync(path.join(dir, "posts.json"))).toBe(true);
+  });
+
   it("empty folder marks the import done", async () => {
     expect(await importLegacy(q, localSource(dir))).toEqual({ imported: true, counts: {} });
     expect((await q.query("select key from setting where key = 'legacyImport'")).length).toBe(1);

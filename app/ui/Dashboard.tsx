@@ -336,7 +336,7 @@ function Setup({ ping, refresh, replay }: { ping: number; refresh: () => void; r
     {err ? <p className="err" role="alert">Couldn&apos;t load status: {err}</p> : !h ? <p className="lede">Checking…</p> : <div className="card">
       {row(h.password, "Access password", "APP_PASSWORD protects this UI. Required in production.")}
       {row(h.cron, "Cron secret", "CRON_SECRET authorizes the scheduled publisher.")}
-      {row(h.storage === "github" || h.storage === "local-file", `Storage: ${h.storage}`, "GITHUB_TOKEN + GITHUB_REPO store posts as data/posts.json in your repo.")}
+      {row(h.storage !== "missing", h.storage === "missing" ? "Storage not configured" : `Storage: ${h.storage === "postgres" ? "Postgres" : "SQLite"}`, h.storage === "missing" ? "Set DATABASE_URL to a Postgres database in Vercel." : h.storage === "postgres" ? "Posts and settings are saved in the database at DATABASE_URL." : "Posts and settings are saved in draftroom.db in the data folder.")}
       {row(h.linkedin.ok, h.linkedin.ok ? `LinkedIn: ${h.linkedin.name}` : "LinkedIn not connected", h.linkedin.error ?? "Token valid. LinkedIn tokens last about 60 days.")}
       {row(h.claude, h.ai ? `AI drafting: ${ENGINE[h.ai] ?? h.ai}` : "AI drafting", "Drafting, carousels, pamphlets and the voice profile. Pick the engine below.")}
       {row(h.media, "Image + video generation", "REPLICATE_API_TOKEN enables the Studio image and video tabs.")}

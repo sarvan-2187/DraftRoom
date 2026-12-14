@@ -104,6 +104,33 @@ describe.each(backends())("posts on $name", ({ open }) => {
     expect((await publishDue()).due).toBe(0);
   });
 
+  it("the scheduler only claims posts that are still approved and due", async () => {
+    const now = new Date();
+    const a = await createPost({ text: "a", scheduledAt: past(1), approve: true });
+    const b = await createPost({ text: "b", scheduledAt: past(1), approve: true });
+    expect(await duePostIds(now)).toHaveLength(2);
+    await updatePost(a.id, { status: "draft" });
+    await updatePost(b.id, { scheduledAt: future(30) });
+    expect(await claimPost(a.id, { dueBy: now })).toHaveProperty("skipped");
+    expect(await claimPost(b.id, { dueBy: now })).toHaveProperty("skipped");
+    expect((await listPosts()).map((p) => p.status).sort()).toEqual(["approved", "draft"]);
+  });
+
+  it("publishDue skips a post moved back to draft while it ran", async () => {
+    const { publishDue } = await import("@/lib/due");
+    const { publishToLinkedIn } = await import("@/lib/linkedin");
+    const a = await createPost({ text: "first", scheduledAt: past(2), approve: true });
+    const b = await createPost({ text: "second", scheduledAt: past(1), approve: true });
+    vi.mocked(publishToLinkedIn).mockImplementationOnce(async () => {
+      await updatePost(b.id, { status: "draft" });
+      return { urn: "urn:li:share:9", url: "https://www.linkedin.com/feed/update/y" };
+    });
+    const r = await publishDue();
+    expect(r.results.find((x) => x.id === a.id)?.ok).toBe(true);
+    expect(r.results.find((x) => x.id === b.id)?.ok).toBe(false);
+    expect((await listPosts()).find((p) => p.id === b.id)?.status).toBe("draft");
+  });
+
   it("finishPost records a failure", async () => {
     const p = await createPost({ text: "a", scheduledAt: past(1), approve: true });
     await claimPost(p.id);

@@ -1,6 +1,7 @@
 // One small async interface over SQLite (Node's built-in node:sqlite) and Postgres (pg).
 // Queries are written once with $1, $2… placeholders in SQL both databases understand.
 import { createRequire } from "node:module";
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { PGlite } from "@electric-sql/pglite";
 
 export type Dialect = "sqlite" | "postgres";
@@ -23,6 +24,24 @@ const plainRow = <T>(r: object): T => {
   for (const [k, v] of Object.entries(r)) out[k] = fromValue(v);
   return out as T;
 };
+
+/**
+ * Inside tx(fn), every query made through the outer handle (for example by a helper that calls
+ * db() again) joins the running transaction. Without this it would wait behind the transaction
+ * on SQLite forever, and on Postgres it would run outside it.
+ */
+function joinable(base: Sql): Sql {
+  const active = new AsyncLocalStorage<Sql>();
+  return {
+    dialect: base.dialect,
+    query: (text, params) => (active.getStore() ?? base).query(text, params),
+    tx: (fn) => {
+      const t = active.getStore();
+      return t ? fn(t) : base.tx((inner) => active.run(inner, () => fn(inner)));
+    },
+    close: () => base.close(),
+  };
+}
 
 let warningSilenced = false;
 /** node:sqlite is still flagged experimental; hide only that one warning. */
@@ -67,7 +86,7 @@ export function openSqlite(file: string): Sql {
     tx: (fn) => fn(inner),
     close: async () => {},
   };
-  return {
+  return joinable({
     dialect: "sqlite",
     query: (text, params) => serial(() => run(text, params)),
     tx: (fn) => serial(async () => {
@@ -77,12 +96,13 @@ export function openSqlite(file: string): Sql {
         d.exec("commit");
         return r;
       } catch (e) {
-        d.exec("rollback");
+        // SQLite may already have rolled back (a full disk, say); keep the error that caused it.
+        try { d.exec("rollback"); } catch { /* nothing left to roll back */ }
         throw e;
       }
     }),
     close: () => serial(() => d.close()),
-  };
+  });
 }
 
 interface PgClient { query(text: string, params?: unknown[]): Promise<{ rows: object[] }>; release?: () => void }
@@ -101,7 +121,7 @@ function pgSql(c: PgClient): Sql {
 export function openPostgres(url: string): Sql {
   const { Pool } = nodeRequire("pg") as { Pool: new (o: object) => PgPool };
   const pool = new Pool({ connectionString: url, max: 5 });
-  return {
+  return joinable({
     ...pgSql(pool),
     tx: async (fn) => {
       const client = await pool.connect();
@@ -118,7 +138,7 @@ export function openPostgres(url: string): Sql {
       }
     },
     close: () => pool.end(),
-  };
+  });
 }
 
 /** Tests only: PGlite is an in-process Postgres, so every test can also run on Postgres. */
@@ -132,5 +152,5 @@ export function wrapPglite(pg: PGlite): Sql {
     };
     return self;
   };
-  return { ...wrap(pg), tx: (fn) => pg.transaction((t) => fn(wrap(t))), close: () => pg.close() };
+  return joinable({ ...wrap(pg), tx: (fn) => pg.transaction((t) => fn(wrap(t))), close: () => pg.close() });
 }

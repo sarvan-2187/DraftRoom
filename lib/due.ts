@@ -6,6 +6,6 @@ export async function publishDue() {
   const now = new Date();
   const due = await duePostIds(now);
   const results = [];
-  for (const id of due) results.push({ id, ...(await publishPost(id)) });
+  for (const id of due) results.push({ id, ...(await publishPost(id, { dueBy: now })) });
   return { checked: now.toISOString(), due: due.length, results };
 }

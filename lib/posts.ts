@@ -88,15 +88,26 @@ export async function deletePost(id: string): Promise<void> {
   await q.query("delete from post where id = $1 and client_id = $2", [id, await defaultClientId(q)]);
 }
 
-/** Marks the post 'publishing' before anything is sent, in one statement, so only one caller can win. */
-export async function claimPost(id: string): Promise<{ text: string } | { blocked: string }> {
+/**
+ * Marks the post 'publishing' before anything is sent, in one statement, so only one caller can win.
+ * With dueBy (the scheduler), only a post that is still approved and due by then is claimed;
+ * one that was moved back to draft or rescheduled meanwhile is skipped.
+ */
+export async function claimPost(id: string, opts: { dueBy?: Date } = {}): Promise<{ text: string } | { blocked: string } | { skipped: string }> {
   const q = await db();
   const now = new Date().toISOString();
-  const [row] = await q.query<{ text: string }>(
-    `update post set status = 'publishing', updated_at = $2, version = version + 1
-     where id = $1 and status in ('approved', 'draft', 'failed') returning text`,
-    [id, now],
-  );
+  const [row] = opts.dueBy
+    ? await q.query<{ text: string }>(
+      `update post set status = 'publishing', updated_at = $2, version = version + 1
+       where id = $1 and status = 'approved' and scheduled_at is not null and scheduled_at <= $3 returning text`,
+      [id, now, opts.dueBy.toISOString()],
+    )
+    : await q.query<{ text: string }>(
+      `update post set status = 'publishing', updated_at = $2, version = version + 1
+       where id = $1 and status in ('approved', 'draft', 'failed') returning text`,
+      [id, now],
+    );
+  if (!row && opts.dueBy) return { skipped: "No longer approved and due." };
   if (!row) {
     const [cur] = await q.query<{ status: string }>("select status from post where id = $1", [id]);
     if (!cur) throw new Error("Not found");
