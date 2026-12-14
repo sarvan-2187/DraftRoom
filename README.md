@@ -42,7 +42,7 @@ Most LinkedIn tools are SaaS you rent, trained on nobody's voice but the average
 - **Nothing goes out unreviewed.** Drafts never publish. Only posts you explicitly approve, at the time you chose.
 - **It's Claude-native.** 24 LinkedIn skills are installed for Claude Code, and the same Claude powers the app.
 - **Bring your own AI login.** Self-hosted or on the desktop, drafting runs through an AI CLI you're already signed in to: Claude Code, Codex, Antigravity, Copilot, OpenCode or Grok Build. An API key also works.
-- **The repo is the database.** Posts, ideas and metrics are JSON files in git. No external database to run or pay for.
+- **One file holds everything.** On the desktop and in Docker your posts, voice, ideas and pictures live in a single SQLite file in `data/`. Nothing extra to run or pay for. On Vercel, point it at any Postgres database.
 
 ## What you can do
 
@@ -91,7 +91,7 @@ flowchart LR
 | Layer | What it is |
 |---|---|
 | UI | Next.js 14 App Router, TypeScript (strict), plain CSS, [Geist](https://vercel.com/font) |
-| Storage | JSON files in `data/`: a local volume when self-hosted, the GitHub Contents API on Vercel |
+| Storage | SQLite (`data/draftroom.db`, Node's built-in `node:sqlite`) on the desktop and in Docker; Postgres via `DATABASE_URL` on Vercel or anywhere else |
 | AI | One of: Anthropic API key, or your login through the `claude`, `codex`, `agy`, `copilot`, `opencode` or `grok` CLI (`lib/ai.ts`) |
 | Media | [Replicate](https://replicate.com) for image and video (Anthropic models don't generate media) |
 | Publishing | LinkedIn Posts API (`w_member_social`) from a Vercel Cron route, or the built-in scheduler when self-hosted |
@@ -128,7 +128,7 @@ cp .env.example .env.local     # every key is optional locally
 npm run dev                    # http://localhost:3000
 ```
 
-Locally, posts are saved to `data/posts.json`. For drafting, carousels, pamphlets, hooks and audits, either sign in to one of the AI CLIs (see [Use your own AI login](#use-your-own-ai-login)) or add `ANTHROPIC_API_KEY`.
+Locally, everything is saved to `data/draftroom.db` (SQLite). `npm test` runs the data tests against both SQLite and an in-memory Postgres. For drafting, carousels, pamphlets, hooks and audits, either sign in to one of the AI CLIs (see [Use your own AI login](#use-your-own-ai-login)) or add `ANTHROPIC_API_KEY`.
 
 On first launch a short tour points at the five things to set up: AI engine, voice samples, a first draft, a scheduled post and LinkedIn. Each step ticks off when you actually do it, and **Setup → Replay tour** brings it back.
 
@@ -138,7 +138,9 @@ On first launch a short tour points at the five things to set up: AI engine, voi
 2. **Add environment variables** (below). `APP_PASSWORD` and `CRON_SECRET` are required.
 3. **Deploy**, open the URL, sign in with any username and your `APP_PASSWORD`, then check the **Setup** tab.
 
-`vercel.json` already sets the cron and an `ignoreCommand`, so data-only commits (posts saved to git) don't trigger redeploys.
+`vercel.json` already sets the cron. Vercel has no disk that survives between requests, so it needs a Postgres database: add one from the Vercel Marketplace (Neon, Supabase and others have free tiers) and set `DATABASE_URL`. Without it, every page that loads data says `Storage not configured`.
+
+**Upgrading an older Vercel install** that saved posts to GitHub: keep `GITHUB_TOKEN` and `GITHUB_REPO` set for the first deploy. On first start Draftroom copies `posts.json`, voice, ideas, swipe, metrics, settings and the carousel into the database, once. After that you can remove both variables.
 
 ### Environment variables
 
@@ -146,14 +148,15 @@ On first launch a short tour points at the five things to set up: AI engine, voi
 |---|:---:|---|
 | `APP_PASSWORD` | yes | Password for the whole UI (HTTP Basic, any username) |
 | `CRON_SECRET` | yes | Authorizes `/api/cron/publish`; Vercel sends it as a Bearer token |
-| `GITHUB_TOKEN` | Vercel | Fine-grained token, **Contents: read & write on this repo only**. Not needed when self-hosting |
-| `GITHUB_REPO` | Vercel | `owner/repo`, e.g. `sarvan-2187/DraftRoom` |
-| `GITHUB_BRANCH` | no | Branch to save data on (default `main`) |
-| `GITHUB_DATA_PATH` | no | Path of `posts.json`; other data files sit beside it (default `data/posts.json`) |
+| `DATABASE_URL` | Vercel | Postgres connection string. Leave empty on the desktop and in Docker to use SQLite |
+| `GITHUB_TOKEN` | upgrade only | Read access to an older install's data repo, for the one-time import. Remove afterwards |
+| `GITHUB_REPO` | upgrade only | `owner/repo` of that data repo |
+| `GITHUB_BRANCH` | no | Branch to import from (default `main`) |
+| `GITHUB_DATA_PATH` | no | Path of the old `posts.json` (default `data/posts.json`) |
 | `LINKEDIN_ACCESS_TOKEN` | to publish | See below. Expires in about 60 days |
 | `LINKEDIN_PERSON_URN` | no | Looked up from the token if empty |
 | `LINKEDIN_VERSION` | no | LinkedIn API version header (default `202610`) |
-| `DATA_DIR` | no | Where JSON data lives when not using GitHub storage (default `./data`; `/app/data` in Docker) |
+| `DATA_DIR` | no | Folder for the SQLite file and pictures (default `./data`; `/app/data` in Docker) |
 | `DISABLE_SCHEDULER` | no | `1` turns off the built-in scheduler (self-host) |
 | `DOMAIN` | https profile | Public domain for Caddy |
 | `AI_PROVIDER` | no | `auto` (default), `api`, `claude`, `codex`, `agy`, `copilot`, `opencode` or `grok`. The Setup tab overrides it |
@@ -200,7 +203,7 @@ Things to know before relying on it:
 - **These are agents, not plain APIs.** Each request starts a CLI process (a few seconds of overhead) and counts against your plan's usage limits, not pay-per-token.
 - **Tool lockdown differs.** Claude's tools are switched off entirely. Codex runs in its read-only sandbox. Antigravity has no "no tools" flag, so Draftroom relies on headless mode refusing tools that need approval, plus the empty folder. Copilot gets no `--allow-*` flags (so approvals are refused) and an explicit deny list. OpenCode and Grok get deny rules whose exact coverage depends on the CLI version. If you paste untrusted text (like a fetched article into Repurpose), Claude is the most locked-down choice.
 - **Personal use.** Using your own subscription for your own posts fits how these CLIs are meant to be used. Don't put a Draftroom instance that uses your login in front of other people. Check each provider's terms if you're unsure.
-- **Copilot and `GITHUB_TOKEN`:** `GITHUB_TOKEN` is Draftroom's storage token and is never passed to any CLI. Use `copilot login` or `COPILOT_GITHUB_TOKEN`.
+- **Copilot and `GITHUB_TOKEN`:** `GITHUB_TOKEN` is only for importing an older install's data and is never passed to any CLI. Use `copilot login` or `COPILOT_GITHUB_TOKEN`.
 - **Antigravity in Docker:** its login lives in your OS keyring, which a container can't reach. Use it from the desktop app or a plain `npm start` on your machine instead.
 
 ## Desktop app
@@ -220,7 +223,7 @@ Installers for all three systems: run the **Desktop app** workflow from the Acti
 |---|---|
 | **Sign-in** | None. The app generates a random password each launch and signs its own requests, and the server only listens on `127.0.0.1` |
 | **Settings** | Tray menu → *Settings file*: put `LINKEDIN_ACCESS_TOKEN` and any keys in `draftroom.env` (created `chmod 600`), then *Restart server* |
-| **Data** | Tray menu → *Open data folder*. Plain JSON, the same files as the web version |
+| **Data** | Tray menu → *Open data folder*. One SQLite file, `draftroom.db`. Older JSON files are imported on first launch and moved to `imported-<date>/` |
 | **Scheduling** | Closing the window keeps Draftroom in the tray, so approved posts still go out on time. Turn on *Start at login* to keep it running after reboots. A post that came due while the computer was asleep goes out within a minute of waking |
 | **PDFs** | Carousel and pamphlet *Download PDF* saves straight to a file at the exact page size |
 | **Links** | LinkedIn, Canva and other links open in your normal browser |
@@ -253,7 +256,7 @@ The builds are **unsigned**. On macOS, right-click the app and choose Open the f
 
 ## Self-host with Docker
 
-Runs anywhere Docker does: a VPS, a home server, a Raspberry Pi 5. No Vercel, no GitHub token, no database.
+Runs anywhere Docker does: a VPS, a home server, a Raspberry Pi 5. No Vercel, no GitHub token, no database server.
 
 ```bash
 git clone https://github.com/sarvan-2187/DraftRoom.git && cd DraftRoom
@@ -263,13 +266,13 @@ docker compose up -d          # http://localhost:3000
 
 | What | How it works self-hosted |
 |---|---|
-| **Storage** | Posts, ideas, voice and metrics are plain JSON in the `draftroom-data` Docker volume (`/app/data`). Leave `GITHUB_TOKEN` unset |
+| **Storage** | One SQLite file, `draftroom.db`, in the `draftroom-data` Docker volume (`/app/data`). JSON files from an older version are imported on first start. Set `DATABASE_URL` to use Postgres instead |
 | **Scheduling** | A built-in scheduler checks every minute and publishes approved posts whose time has come. No cron needed, and timing is minute-accurate (Vercel's free plan is daily). Set `DISABLE_SCHEDULER=1` to turn it off |
 | **HTTPS** | The app listens on `127.0.0.1:3000` only. For a public domain, set `DOMAIN=you.example.com` in `.env` and run `docker compose --profile https up -d`: Caddy gets and renews a certificate for you. Point DNS at the host and open ports 80 and 443 first |
 | **AI login** | The image includes the `claude` and `codex` CLIs. Sign in once with `docker compose exec -it app claude` or `docker compose exec -it app codex login --device-auth`. The logins are kept in the `claude-login` and `codex-login` volumes. Or set `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token` on your own machine) in `.env`. Build with `AI_CLIS=` (empty) for a smaller, API-key-only image |
 | **Health** | `GET /api/health` (no password) for uptime monitors; the image has a built-in `HEALTHCHECK` |
 | **Updates** | `git pull && docker compose up -d --build`. Your data volume is kept |
-| **Backup** | `docker compose cp app:/app/data ./backup`. It's plain JSON, so you can also `git init` the backup folder |
+| **Backup** | `docker compose cp app:/app/data ./backup` copies the database and its `-wal` file together. Back up while the app is idle, or stop it first for a guaranteed-consistent copy |
 
 Behind your own reverse proxy instead of Caddy? Make it set `X-Forwarded-For` itself and don't expose port 3000 directly. The password throttle (10 wrong tries per IP per 15 minutes, then 429) trusts that header. Without Docker: `npm ci && npm run build && npm start` (the scheduler runs in production mode).
 
@@ -279,10 +282,10 @@ Open the repo in Claude Code. `CLAUDE.md` tells Claude the rules: draft, humaniz
 
 ```text
 > Plan my week from my idea bank, 3 posts, mornings.
-> Draft a post about the pricing mistake in ideas.json, in my voice.
+> Draft a post about the pricing mistake in my idea bank, in my voice.
 > Turn this blog post into a carousel.   (paste the link)
 > Here are 8 of my past posts, build my voice profile.
-> Audit my last quarter from metrics.json.
+> Audit my last quarter from my Insights data.
 ```
 
 <details>
@@ -314,9 +317,10 @@ app/
     studio/           carousel + pamphlet copy, image/video jobs
     voice/            samples + profile
     data/[name]/      ideas, swipe, metrics lists
-lib/                  ai (engines), store, linkedin, publish, unicode, humanize, csv, fetchText, replicate
+lib/                  ai (engines), db/ (SQLite + Postgres, migrations, import), posts, voice, lists, settings, carousel, linkedin, publish, unicode, humanize, csv, fetchText, replicate
 desktop/              Electron shell: main.cjs, preload.cjs, installer config
-data/                 posts.json (+ voice / ideas / swipe / metrics / carousel.json and carousel-assets/ once you use them)
+data/                 draftroom.db (SQLite; ignored by git), imported-<date>/ (old JSON files after the one-time import)
+tests/                vitest: every data test runs on SQLite and Postgres (PGlite)
 .claude/skills/       24 LinkedIn skills (symlinks into skills-vendor/)
 skills-vendor/        the three skill packs, untouched
 middleware.ts         password gate + brute-force throttle
@@ -338,7 +342,7 @@ Dockerfile, docker-compose.yml, Caddyfile   self-hosting
 - **Desktop builds are unsigned and only the Linux build was tested.** The macOS and Windows installers come from the CI workflow and haven't been run on those systems yet.
 - **Electron has a memory floor.** About 225 MB in the tray is near the minimum for Chromium plus a Node server. Getting well below that would mean rewriting the shell around the OS webview (Tauri), which is a bigger change than this.
 - **In-app skills are the text half of each skill.** Where a skill would fetch a post, scrape engagers or run its checker script, the app works from what you paste instead. In Claude Code, with keys set, those steps run for real.
-- **Single-user by design.** One password, one LinkedIn profile, whole-file saves. It isn't built for teams.
+- **Single-user for now.** One password, one LinkedIn profile. Posts save one at a time (two tabs editing the same post get a "Someone else changed this post" message instead of overwriting), but the idea, swipe and metrics lists still save whole. Agency support is designed in `docs/superpowers/specs/` and not built yet.
 
 ## Credits
 

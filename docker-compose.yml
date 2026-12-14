@@ -18,7 +18,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"   # local only; Caddy (profile "https") or your own proxy exposes it
     volumes:
-      - draftroom-data:/app/data  # posts, ideas, voice, metrics (plain JSON)
+      - draftroom-data:/app/data  # draftroom.db (SQLite) and imported old files
       - claude-login:/home/app/.claude
       - codex-login:/home/app/.codex
       - copilot-login:/home/app/.copilot
