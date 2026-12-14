@@ -2,7 +2,7 @@ import { spawn } from "child_process";
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
-import { getJson, mutateJson } from "./store";
+import { getSettings, setSetting } from "./settings";
 
 /**
  * Where text generation runs.
@@ -342,18 +342,15 @@ export async function providerStates(fresh = false): Promise<ProviderState[]> {
 
 // ---------------------------------------------------------------- selection
 
-const SETTINGS = "settings.json";
-interface Settings { aiProvider?: Choice }
-
 export async function getChoice(): Promise<Choice> {
-  const s = await getJson<Settings>(SETTINGS, {}).catch(() => ({} as Settings));
-  const c = s.aiProvider ?? (process.env.AI_PROVIDER as Choice | undefined) ?? "auto";
+  const s = await getSettings().catch(() => ({} as { aiProvider?: string }));
+  const c = (s.aiProvider as Choice | undefined) ?? (process.env.AI_PROVIDER as Choice | undefined) ?? "auto";
   return c === "auto" || PROVIDERS.includes(c as Provider) ? c : "auto";
 }
 
 export async function setChoice(c: Choice): Promise<void> {
   if (c !== "auto" && !PROVIDERS.includes(c)) throw err("Unknown provider.", 400);
-  await mutateJson<Settings, void>(SETTINGS, {}, "set AI provider", (s) => { s.aiProvider = c; });
+  await setSetting("aiProvider", c);
 }
 
 /** auto: the API key if set, then the first signed-in CLI, in PROVIDERS order. */

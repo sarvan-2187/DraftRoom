@@ -22,6 +22,9 @@ export const len = (t: string) => [...t].length;
 
 export interface Voice { samples: string[]; profile: string }
 
+/** Install-wide settings, one database row per key. */
+export interface Settings { aiProvider?: string; tourDone?: boolean }
+
 /** Unfilled template/placeholder text must never reach LinkedIn. */
 export const hasPlaceholder = (t: string) => /\{\{[^}]*\}\}|\[(?:add|draft|todo|insert)\b[^\]]*\]/i.test(t);
 

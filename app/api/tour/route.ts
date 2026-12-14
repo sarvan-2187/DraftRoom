@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, getJson, mutateJson } from "@/lib/store";
+import { getSettings, setSetting } from "@/lib/settings";
+import { listPosts } from "@/lib/posts";
 import { resolveProvider } from "@/lib/ai";
 import { linkedinStatus } from "@/lib/linkedin";
-import { EMPTY_VOICE } from "@/lib/voice";
+import { EMPTY_VOICE, getVoice } from "@/lib/voice";
 import { fail } from "@/lib/http";
-import type { Voice } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-
-interface Settings { tourDone?: boolean }
 
 // The tour polls while it is open; don't ask LinkedIn every time.
 let li: { at: number; ok: boolean } | null = null;
@@ -23,10 +21,10 @@ async function linkedinOk() {
 export async function GET() {
   try {
     const [s, ai, voice, db, linkedin] = await Promise.all([
-      getJson<Settings>("settings.json", {}).catch(() => ({} as Settings)),
+      getSettings().catch(() => ({} as { tourDone?: boolean })),
       resolveProvider().catch(() => null),
-      getJson<Voice>("voice.json", EMPTY_VOICE).catch(() => EMPTY_VOICE),
-      getDb().catch(() => ({ posts: [] })),
+      getVoice().catch(() => EMPTY_VOICE),
+      listPosts().then((posts) => ({ posts })).catch(() => ({ posts: [] as Awaited<ReturnType<typeof listPosts>> })),
       linkedinOk(),
     ]);
     return NextResponse.json({
@@ -46,7 +44,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const b = (await req.json()) as { dismissed?: boolean };
-    await mutateJson<Settings, void>("settings.json", {}, "tour state", (s) => { s.tourDone = !!b.dismissed; });
+    await setSetting("tourDone", !!b.dismissed);
     return NextResponse.json({ ok: true });
   } catch (e) { return fail(e); }
 }
