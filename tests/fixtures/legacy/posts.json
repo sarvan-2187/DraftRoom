@@ -1,0 +1,7 @@
+{
+  "posts": [
+    { "id": "8b0c7a52-6c55-4c5e-9f5c-1f1a2b3c4d5e", "text": "Published one", "status": "published", "scheduledAt": "2026-11-01T09:00:00.000Z", "createdAt": "2026-10-30T10:00:00.000Z", "updatedAt": "2026-11-01T09:00:05.000Z", "publishedAt": "2026-11-01T09:00:04.000Z", "urn": "urn:li:share:1", "url": "https://www.linkedin.com/feed/update/urn:li:share:1" },
+    { "id": "2f3e4d5c-1111-4222-8333-944455556666", "text": "Approved for later", "status": "approved", "scheduledAt": "2027-01-05T09:00:00.000Z", "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z" },
+    { "id": "9a9a9a9a-2222-4333-8444-955566667777", "text": "Failed one", "status": "failed", "scheduledAt": "2026-12-02T09:00:00.000Z", "createdAt": "2026-12-01T11:00:00.000Z", "updatedAt": "2026-12-02T09:00:01.000Z", "error": "LinkedIn token rejected (401)." }
+  ]
+}

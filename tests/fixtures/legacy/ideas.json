@@ -1,0 +1,1 @@
+{ "items": [ { "id": "i1", "text": "Hiring story", "status": "new", "createdAt": "2026-12-01T00:00:00.000Z" }, { "id": "i2", "text": "Pricing lesson", "status": "used", "createdAt": "2026-12-02T00:00:00.000Z" } ] }

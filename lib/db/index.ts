@@ -3,17 +3,13 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { openPostgres, openSqlite, type Sql } from "./sql";
 import { migrate } from "./migrations";
+import { githubSource, importLegacy, localSource } from "./import";
 
 export const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), "data");
 
-/** Set by the one-time import (lib/db/import.ts) so this module doesn't depend on it. */
-type AfterOpen = (q: Sql) => Promise<void>;
-
 // Kept on globalThis: Next.js can load this module more than once per process, and two SQLite
 // connections in one process would block each other.
-const g = globalThis as { __draftroomDb?: Promise<Sql>; __draftroomTestDb?: Sql | null; __draftroomAfterOpen?: AfterOpen };
-
-export function setAfterOpen(fn: AfterOpen): void { g.__draftroomAfterOpen = fn; }
+const g = globalThis as { __draftroomDb?: Promise<Sql>; __draftroomTestDb?: Sql | null };
 
 export function useDbForTests(q: Sql | null): void {
   g.__draftroomTestDb = q;
@@ -38,7 +34,15 @@ async function open(): Promise<Sql> {
     q = openSqlite(path.join(DATA_DIR, "draftroom.db"));
   }
   await migrate(q);
-  if (g.__draftroomAfterOpen) await g.__draftroomAfterOpen(q);
+  // First start after upgrading: bring the old JSON files in. A failure here is reported on every
+  // request and retried on the next one, so fixing the file and reloading is enough.
+  try {
+    const r = await importLegacy(q, githubSource() ?? localSource(DATA_DIR));
+    if (r.imported && Object.keys(r.counts).length) console.log("[db] imported existing data:", JSON.stringify(r.counts));
+  } catch (e) {
+    await q.close().catch(() => {});
+    throw e;
+  }
   return q;
 }
 
