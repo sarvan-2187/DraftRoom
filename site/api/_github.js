@@ -1,15 +1,15 @@
-// Shared GitHub access for the landing page's functions. The token stays on the server; visitors never see it.
-// Needs GITHUB_TOKEN: a fine-grained token with read-only "Contents" on the releases repository.
+// Shared GitHub access for the landing page's functions.
+// Public repository: nothing to set. Downloads go straight to GitHub and release reads are cached at the edge.
+// Private repository: set GITHUB_TOKEN (fine-grained, read-only "Contents"). It stays on the server.
 const API = process.env.GITHUB_API || "https://api.github.com";
 const REPO = process.env.RELEASES_REPO || "sarvan-2187/DraftRoom";
 
 async function gh(path, init = {}) {
   const token = process.env.GITHUB_TOKEN;
-  if (!token) throw Object.assign(new Error("GITHUB_TOKEN is not set on this deployment."), { status: 500 });
   return fetch(`${API}/repos/${REPO}${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "draftroom-site",
@@ -25,6 +25,10 @@ async function releases() {
   const list = await res.json();
   return list.filter((r) => !r.draft && !r.prerelease);
 }
+
+/** Where a visitor downloads an asset: GitHub's public link, or through /api/download when a token says the repo is private. */
+const viaProxy = () => Boolean(process.env.GITHUB_TOKEN);
+const downloadUrl = (a) => (viaProxy() ? `/api/download?id=${a.id}` : a.browser_download_url);
 
 /** The asset's real download address: a signed link GitHub keeps valid for a few minutes. */
 async function assetLocation(id) {
@@ -43,4 +47,4 @@ function send(res, status, body, headers = {}) {
 
 const fail = (res, e) => send(res, e.status || 500, { error: e.message || "Something went wrong" }, { "Cache-Control": "no-store" });
 
-module.exports = { releases, assetLocation, send, fail, REPO };
+module.exports = { releases, assetLocation, downloadUrl, viaProxy, send, fail, REPO };
