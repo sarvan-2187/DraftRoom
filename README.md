@@ -1,20 +1,29 @@
 <div align="center">
 
-<img src="docs/brand/logo.svg" alt="Draftroom logo: an inked, cel-shaded pink D with a sparkle" width="128">
+<a href="https://draftroom-rosy.vercel.app"><img src="docs/brand/banner.svg" alt="Draftroom: your LinkedIn, run from one place. Draft, plan, design, approve, publish." width="100%"></a>
 
-# Draftroom
-
-**Your LinkedIn, run from one place.**
 Draft in your own voice, plan on a calendar, make carousels and visuals, approve every post, and let a cron publish it.
 Run it as a **desktop app**, **self-host** it with Docker, or **deploy** it to Vercel. Drafting can use your existing **Claude, ChatGPT or Google login**, so no API key is required.
 
+<p>
+<a href="https://draftroom-rosy.vercel.app/download/mac"><b>macOS</b></a> &nbsp;·&nbsp;
+<a href="https://draftroom-rosy.vercel.app/download/win"><b>Windows</b></a> &nbsp;·&nbsp;
+<a href="https://draftroom-rosy.vercel.app/download/linux"><b>Linux</b></a> &nbsp;·&nbsp;
+<a href="https://draftroom-rosy.vercel.app">Website</a> &nbsp;·&nbsp;
+<a href="#quick-start-local">Run from source</a>
+</p>
+
+[![Latest release](https://img.shields.io/github/v/release/sarvan-2187/DraftRoom?style=for-the-badge&label=release&color=ff3d8b&labelColor=2a1660)](https://github.com/sarvan-2187/DraftRoom/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/sarvan-2187/DraftRoom/total?style=for-the-badge&color=ff7ab6&labelColor=2a1660)](https://github.com/sarvan-2187/DraftRoom/releases)
+[![Desktop build](https://img.shields.io/github/actions/workflow/status/sarvan-2187/DraftRoom/desktop.yml?style=for-the-badge&label=desktop%20build&labelColor=2a1660)](https://github.com/sarvan-2187/DraftRoom/actions/workflows/desktop.yml)
+
 ![Next.js 14](https://img.shields.io/badge/Next.js-14-000?logo=nextdotjs&logoColor=fff)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=fff)
+![Electron](https://img.shields.io/badge/Electron-desktop-47848f?logo=electron&logoColor=fff)
+![Docker](https://img.shields.io/badge/Docker-self--host-2496ed?logo=docker&logoColor=fff)
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000?logo=vercel&logoColor=fff)
-![Claude](https://img.shields.io/badge/Powered%20by-Claude-d97757)
+![Claude](https://img.shields.io/badge/Powered%20by-Claude-d97757?logo=claude&logoColor=fff)
 ![Skills](https://img.shields.io/badge/LinkedIn%20skills-24-0a66c2)
-![Font](https://img.shields.io/badge/Type-Geist-000)
-![Desktop](https://img.shields.io/badge/Desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-444)
 
 <img src="docs/screenshots/composer.png" alt="Composer with formatting toolbar, LinkedIn preview and AI-tell check" width="880">
 
@@ -88,6 +97,8 @@ flowchart LR
 | Skills | 24 vendored LinkedIn skills in `.claude/skills` for Claude Code |
 
 ## Safety model
+
+<img src="docs/brand/banner-approval.svg" alt="Draft, then you approve this text at this time, then it publishes on time, once. Nothing posts without your yes." width="100%">
 
 This app can post to a real account, so the defaults are strict.
 
@@ -192,6 +203,8 @@ Things to know before relying on it:
 - **Antigravity in Docker:** its login lives in your OS keyring, which a container can't reach. Use it from the desktop app or a plain `npm start` on your machine instead.
 
 ## Desktop app
+
+<a href="https://draftroom-rosy.vercel.app#download"><img src="docs/brand/banner-download.svg" alt="Get the desktop app for macOS, Windows and Linux. Free; your posts stay on your computer." width="100%"></a>
 
 Draftroom as a normal app for macOS, Windows and Linux. It runs the same server on `127.0.0.1` inside the app. Your data stays in your user folder, and it uses the AI logins already on your computer.
 
@@ -332,6 +345,6 @@ Dockerfile, docker-compose.yml, Caddyfile   self-hosting
 - Typeface: [Geist](https://vercel.com/font) by Vercel.
 - The human-score checks are a TypeScript port of the five-check panel in `li-human`.
 
----
+<a href="https://draftroom-rosy.vercel.app"><img src="docs/brand/banner-footer.svg" alt="Draftroom: write like you, post when you say." width="100%"></a>
 
 <div align="center"><sub>Built with Claude Code. Not affiliated with or endorsed by LinkedIn.</sub></div>
