@@ -1,6 +1,4 @@
-// Where the landing page reads releases from. Change `repo` if the installers move to another repository.
-// The page first asks GitHub directly (works when that repository is public), then falls back to
-// release.json, which the "Landing page" workflow writes on every release (works for private ones too).
+// Only used when the site runs without its /api functions (e.g. a plain static preview of a public repo).
 window.DRAFTROOM = {
   repo: "sarvan-2187/DraftRoom",
 };

@@ -223,13 +223,17 @@ The builds are **unsigned**. On macOS, right-click the app and choose Open the f
 
 ## Landing page
 
-`site/` is a static landing page (plain HTML, CSS and JS) published to GitHub Pages by the **Landing page** workflow. It never needs editing for a new version:
+`site/` is the public landing page: plain HTML, CSS and JS, hosted as its own Vercel project. It never needs editing for a new version.
 
-- The page reads releases from GitHub in the visitor's browser and offers the installer for their system (macOS, Windows or Linux), with sizes, the SHA256 file, the "New in" notes and earlier versions.
-- If GitHub can't be read from the browser (a private repository, or the hourly rate limit), it uses `release.json`, which the workflow writes from the API on every release, every edit, and when the desktop build finishes attaching installers.
-- A release only shows once its installers are attached, so visitors never get a version with nothing to download.
+- `site/api/releases` reads this repo's releases with a server-side token, so the page works while the repo is private. The page shows the version, the "New in" notes, sizes and earlier versions, and offers the installer for the visitor's system. Responses are cached for 2 minutes, so a new release appears within about 2 minutes of its installers being attached.
+- `site/api/download` sends a visitor to GitHub's short-lived link for one installer. Only files on published releases are served, and the installers never pass through Vercel.
+- `/download/mac`, `/download/win`, `/download/linux`, `/download/deb`, `/download/zip` and `/download/sums` always point at the newest file. Use them in posts and docs.
+- A release only appears once its installers are attached.
 
-Set it up once: **Settings → Pages → Source: GitHub Actions**. The repository the page reads from is set in `site/config.js`. Preview locally with `npx serve site` (or any static server).
+**Set it up once:**
+1. On GitHub, create a fine-grained token: this repository only, **Contents: Read-only**, nothing else.
+2. In Vercel, **Add New → Project**, import this repo again, set **Root Directory** to `site` and **Framework Preset** to *Other*.
+3. Add the environment variable `GITHUB_TOKEN` with that token (optionally `RELEASES_REPO`, default `sarvan-2187/DraftRoom`). Deploy.
 
 ## Self-host with Docker
 

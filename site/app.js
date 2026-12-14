@@ -3,14 +3,12 @@
 (() => {
   "use strict";
   const CFG = Object.assign({ repo: "sarvan-2187/DraftRoom" }, window.DRAFTROOM || {});
-  const RELEASES_URL = `https://github.com/${CFG.repo}/releases`;
   const CACHE_KEY = `draftroom.releases.${CFG.repo}`;
   const CACHE_MS = 10 * 60 * 1000; // GitHub allows 60 unauthenticated calls an hour per visitor
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  $$("[data-releases-link]").forEach((a) => { a.href = RELEASES_URL; });
 
   // ---- which computer is this?
   function detectOS() {
@@ -47,17 +45,16 @@
   };
   const ver = (r) => (r.tag_name || r.name || "").replace(/^v/i, "");
 
-  // ---- read releases: GitHub API first (always current when the repo is public), then release.json
+  // ---- read releases: this site's own /api/releases (Vercel, works with a private repo), then GitHub directly
+  async function fromSite() {
+    const res = await fetch("/api/releases", { headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(`/api/releases ${res.status}`);
+    return (await res.json()).releases || [];
+  }
   async function fromApi() {
     const res = await fetch(`https://api.github.com/repos/${CFG.repo}/releases?per_page=10`, { headers: { Accept: "application/vnd.github+json" } });
     if (!res.ok) throw new Error(`GitHub ${res.status}`);
     return res.json();
-  }
-  async function fromFile() {
-    const res = await fetch("release.json", { cache: "no-cache" });
-    if (!res.ok) throw new Error(`release.json ${res.status}`);
-    const j = await res.json();
-    return j.releases || [];
   }
   async function loadReleases() {
     try {
@@ -65,7 +62,7 @@
       if (c && Date.now() - c.t < CACHE_MS && c.d.length) return c.d;
     } catch { /* storage blocked */ }
     let list = [];
-    for (const src of [fromApi, fromFile]) {
+    for (const src of [fromSite, fromApi]) {
       try { list = (await src()).filter((r) => !r.draft && !r.prerelease); if (list.length) break; } catch { /* try the next source */ }
     }
     // Only offer a release once its installers are attached; the build adds them a few minutes after publishing.
@@ -152,14 +149,21 @@
     if (older.length) {
       $("[data-older]").hidden = false;
       $("[data-older-list]").innerHTML = older.map((r) =>
-        `<li><a href="${esc(r.html_url || RELEASES_URL)}">Version ${esc(ver(r))}</a> <span class="muted">${r.published_at ? date(r.published_at) : ""}</span></li>`).join("");
+        `<li>${r.html_url ? `<a href="${esc(r.html_url)}">Version ${esc(ver(r))}</a>` : `Version ${esc(ver(r))}`} <span class="muted">${r.published_at ? date(r.published_at) : ""}</span></li>`).join("");
     }
   }
 
   function renderUnavailable() {
     $$("[data-version]").forEach((el) => { el.textContent = "Latest version"; });
-    $("[data-notes]").innerHTML = `<p class="muted">Couldn't reach GitHub just now. The <a href="${RELEASES_URL}">releases page</a> has every version and its notes.</p>`;
-    const btn = $("[data-primary-dl]"); btn.href = RELEASES_URL;
+    $("[data-notes]").innerHTML = '<p class="muted">Couldn\'t load the release list just now. The links below still fetch the newest installers.</p>';
+    // /download/<os> always redirects to the newest installer, so these work even without the list.
+    $("[data-dl-list]").innerHTML = ["mac", "win", "linux"].map((os) => {
+      const k = KINDS.find((x) => x.os === os && x.primary);
+      return `<div class="dl-row${os === OS ? " mine" : ""}"><div class="dl-os">${icon(os)}<div><b>${k.label}</b><small>${esc(k.detail)}</small></div></div>
+        <div class="dl-files"><a class="btn ${os === OS ? "primary" : "line"}" href="/download/${os}"><span>${esc(k.file)}</span><small>Latest</small></a></div></div>`;
+    }).join("");
+    const mine = KINDS.find((x) => x.os === OS && x.primary);
+    if (mine) { $("[data-primary-dl]").href = `/download/${OS}`; $("[data-primary-label]").textContent = `Download for ${mine.label}`; }
   }
 
   loadReleases().then((r) => (r.length ? render(r) : renderUnavailable()), renderUnavailable);
