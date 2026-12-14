@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { putAsset } from "@/lib/store";
+import { putAsset } from "@/lib/carousel";
 import { fail } from "@/lib/http";
 
 export const dynamic = "force-dynamic";

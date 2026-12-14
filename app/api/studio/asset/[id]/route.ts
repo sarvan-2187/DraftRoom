@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAsset, isAssetName } from "@/lib/store";
+import { getAsset, isAssetName } from "@/lib/carousel";
 import { fail } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
