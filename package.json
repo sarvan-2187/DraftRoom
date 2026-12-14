@@ -2,6 +2,7 @@
   "name": "draftroom",
   "version": "1.2.2",
   "private": true,
+  "license": "MIT",
   "description": "Schedule LinkedIn posts, draft them with Claude, and publish them on a cron.",
   "scripts": {
     "dev": "next dev",

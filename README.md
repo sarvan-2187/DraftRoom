@@ -16,6 +16,7 @@ Run it as a **desktop app**, **self-host** it with Docker, or **deploy** it to V
 [![Latest release](https://img.shields.io/github/v/release/sarvan-2187/DraftRoom?style=for-the-badge&label=release&color=ff3d8b&labelColor=2a1660)](https://github.com/sarvan-2187/DraftRoom/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/sarvan-2187/DraftRoom/total?style=for-the-badge&color=ff7ab6&labelColor=2a1660)](https://github.com/sarvan-2187/DraftRoom/releases)
 [![Desktop build](https://img.shields.io/github/actions/workflow/status/sarvan-2187/DraftRoom/desktop.yml?style=for-the-badge&label=desktop%20build&labelColor=2a1660)](https://github.com/sarvan-2187/DraftRoom/actions/workflows/desktop.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-fbf6ff?style=for-the-badge&labelColor=2a1660)](LICENSE)
 
 ![Next.js 14](https://img.shields.io/badge/Next.js-14-000?logo=nextdotjs&logoColor=fff)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=fff)
@@ -344,6 +345,10 @@ Dockerfile, docker-compose.yml, Caddyfile   self-hosting
 - LinkedIn skills: [`sergebulaev/linkedin-skills`](https://github.com/sergebulaev/linkedin-skills), [`Jakeschincariol/linkedin-agent-skill`](https://github.com/Jakeschincariol/linkedin-agent-skill) and [`aaitor/skill-publish-to-linkedin`](https://github.com/aaitor/skill-publish-to-linkedin), all MIT.
 - Typeface: [Geist](https://vercel.com/font) by Vercel.
 - The human-score checks are a TypeScript port of the five-check panel in `li-human`.
+
+## License
+
+[MIT](LICENSE). The vendored skills in `skills-vendor/` keep their own MIT licenses and copyright notices.
 
 <a href="https://draftroom-rosy.vercel.app"><img src="docs/brand/banner-footer.svg" alt="Draftroom: write like you, post when you say." width="100%"></a>
 
