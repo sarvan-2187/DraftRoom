@@ -50,7 +50,7 @@ These were decided by the owner and are not open to the builder:
 - **Email:** approval links and codes need outbound email. The agency configures SMTP (any provider). Without email configured, the app refuses to send drafts for approval rather than falling back to something weaker.
 - **Hosting:** Docker is the primary install (always-on, minute-by-minute scheduler already in `instrumentation.node.ts`). Vercel is supported but needs a paid plan for frequent cron; the free daily cron is not acceptable for an agency and the setup docs say so.
 - **Desktop app** stays personal/single-user. Approval links need an always-reachable server.
-- **Desktop memory** must stay low (CLAUDE.md). PGlite's memory cost must be measured before it ships in the desktop app; if it adds more than ~50 MB, the desktop keeps its current JSON store and only server installs move to the database.
+- **Desktop memory** must stay low (CLAUDE.md). Measured 2026-12-14: PGlite adds ~105 MB per launch (~280 MB on first launch), Node's built-in SQLite adds 3.5 MB. Hence SQLite for desktop and Docker (decided by the owner after the measurement).
 - Existing safety rules carry over unchanged: no `{{...}}` / `[add: ...]` text can be approved or published; posts are marked `publishing` before the LinkedIn call; comments/replies/DMs are drafted, never posted.
 - `skills-vendor/` is not edited.
 
@@ -58,7 +58,7 @@ These were decided by the owner and are not open to the builder:
 
 | | Approach | Trade-off | Verdict |
 |---|---|---|---|
-| **A** | Same Next.js app, real database (Postgres; PGlite for zero-setup installs and desktop), per-row saves, email-link logins for staff, signed approval links with one-time codes | ~4–6 weeks; one-time data import; PGlite memory cost on desktop to measure | **Picked.** Builds on what exists, one database the agency owns, holds up at agency size |
+| **A** | Same Next.js app, real database: SQLite (Node's built-in `node:sqlite`, one file) for desktop and Docker, Postgres when `DATABASE_URL` is set (Vercel, bigger installs); per-row saves, email-link logins for staff, signed approval links with one-time codes | ~4–6 weeks plus ~2–3 days for SQL that runs on both databases (every test runs on both); `node:sqlite` is still marked experimental in Node | **Picked.** Builds on what exists, one database the agency owns, holds up at agency size. PGlite everywhere was the first version of A; dropped after it measured ~105 MB on the desktop |
 | B | Keep JSON files, split per client and per post, with write locks | ~2–3 weeks, but cross-client queries read hundreds of files, tokens in files, GitHub rate limits on Vercel; breaks around 5+ people | Dropped |
 | C | Supabase for auth, database, storage | Ready-made auth and access rules, but self-hosting Supabase is ~10 services, so agencies would use Supabase cloud and data would sit in someone else's tool | Dropped: works against the why |
 
@@ -119,7 +119,7 @@ Each client has: name, email, LinkedIn connection (encrypted token, expiry, Link
 
 ### Data
 
-Postgres schema (PGlite uses the same schema and migrations):
+Schema (the same tables on SQLite and Postgres; timestamps stored as ISO-8601 UTC text and JSON as text on both, so queries stay portable):
 
 - `staff` (id, email, name, role, created_at, disabled_at)
 - `client` (id, name, email, timezone, created_at, archived_at)
@@ -144,7 +144,7 @@ Every query that touches client data filters by `client_id` **and** checks the c
 
 ### Publishing
 
-A `job` row per approved post. The scheduler (Docker: the existing 60-second tick; Vercel: cron route) claims due jobs with a row lock (`FOR UPDATE SKIP LOCKED`), so two ticks or two instances can never take the same job. Existing "mark `publishing` before the LinkedIn call" stays. The idempotency key prevents a repeat after a crash.
+A `job` row per approved post. The scheduler (Docker: the existing 60-second tick; Vercel: cron route) claims each due job with one conditional `UPDATE ... WHERE locked_until is null or locked_until < now RETURNING` (works on SQLite and Postgres), so two ticks or two instances can never take the same job. Existing "mark `publishing` before the LinkedIn call" stays. The idempotency key prevents a repeat after a crash.
 
 ### AI
 
@@ -157,7 +157,7 @@ Drafting, hooks, carousels and skills use the agency's API key and **the selecte
 - **Team:** staff can never approve, with no setting that changes this. Moving solo → team is a one-way step (set the env var, restart); the owner's client keeps its history and from then on approves by link like any other client. There is no team → solo path. *Builder-check call.*
 - **First Admin (team):** `ADMIN_EMAIL` env var. Only that address can complete first sign-in; the app refuses team setup without it, so whoever reaches a fresh public URL first can't take it over. *Builder-check call.*
 - **Service settings live in env vars, not the database:** SMTP, AI key, LinkedIn app client id/secret, `DRAFTROOM_SECRET_KEY`. The Settings screen shows their status (set / missing / working), never their values. Only client LinkedIn tokens are stored in the database, encrypted. *Builder-check call.*
-- **Desktop:** if PGlite measures over ~50 MB extra, the desktop app keeps the JSON store and is **frozen at today's solo features** (no approval records, no clients). No feature gets a second JSON implementation. *Builder-check call.*
+- **Desktop:** uses SQLite like Docker, so it keeps getting every feature that works in solo mode. *Decided by the owner after the memory measurement.*
 - **Claude Code workflow:** with the database as the source of truth, `data/*.json` is no longer read or written after import (the import renames the folder to `data/imported-<date>/` so nothing reads stale files). CLAUDE.md is updated to work through the app's API instead of editing JSON. `/publish-to-linkedin` stays a solo/JSON-install tool; in team mode the app's publish path is the only way out, and CLAUDE.md says so. *Builder-check call.*
 - **Import:** on first start with the database, existing `data/*.json` and `data/carousel-assets/` are imported into the solo client. The JSON files are left untouched as a backup.
 - The GitHub-Contents-API storage (`lib/store.ts` on Vercel) is retired for team installs; Vercel installs use a Postgres connection string.
@@ -171,7 +171,7 @@ Drafting, hooks, carousels and skills use the agency's API key and **the selecte
 
 ## Phases
 
-1. **Database underneath, nothing visible changes.** Schema, migrations, PGlite/Postgres, import from JSON, per-row saves. Measure PGlite memory on desktop.
+1. **Database underneath, nothing visible changes.** Schema, migrations, SQLite/Postgres, import from JSON, per-row saves.
 2. **Staff logins and roles.** Email-link sign-in, Admin/Ghostwriter, assignments, audit log. Remove `APP_PASSWORD` for team installs.
 3. **Clients and LinkedIn connections.** Client records, connect links, encrypted tokens, expiry reminders, client switcher.
 4. **Client approval.** Send for approval, approval link + code page, decisions, reminders, overdue handling, hash re-check at publish.
